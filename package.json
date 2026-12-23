@@ -50,7 +50,8 @@
     "prepublishOnly": "npm run verify",
     "prepare": "npm run build",
     "smoke": "node scripts/smoke/run.mjs",
-    "benchmark": "node scripts/benchmark.mjs"
+    "benchmark": "node scripts/benchmark.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"

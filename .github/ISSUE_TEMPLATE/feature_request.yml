@@ -4,7 +4,7 @@ labels: [enhancement]
 body:
   - type: markdown
     attributes:
-      value: 'Tip: run `npx sovereign-ooxml-text-extract feedback` and it will draft this for you, with your home directory, keys and tokens removed, and open this form pre-filled. Requests are welcome. This is a small, solo-maintained project, so there is no promised timeline, and a request that does not fit its scope may be declined with a reason.'
+      value: 'Tip: run `npx sovereign-pdf-extract feedback` and it will draft this for you, with your home directory, keys and tokens removed, and open this form pre-filled. Requests are welcome. This is a small, solo-maintained project, so there is no promised timeline, and a request that does not fit its scope may be declined with a reason.'
   - type: textarea
     id: problem
     attributes:

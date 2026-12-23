@@ -2,6 +2,8 @@
 
 Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, display-space bounding-box citations, and hostile-PDF child-process sandboxing.
 
+![Terminal demo: Tier 1 native ledger extraction (clean, fidelityScore 100, 0 OCR calls), Tier 2 offline OCR of a scanned invoice with sockets, DNS and fetch blocked (0 network attempts), and hostile PDFs: an invisible-text shadow attack (invisible_text) and a 180 MiB flate bomb stopped by the memory cap (budget_exceeded, review_required)](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-pdf-extract/main/docs/demo.gif)
+
 Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract) v0.3.0, sharing the exact same `review` contract (`review.flags`, `review.fidelityScore`, `review.tier`).
 
 ## Architecture
@@ -64,7 +66,7 @@ try {
 
 ## Measured benchmark & hostile stress-test
 
-See [`docs/benchmark-report.md`](./docs/benchmark-report.md) (reproduce with `npm run benchmark`):
+See [`docs/benchmark-report.md`](./docs/benchmark-report.md) (reproduce with `npm run benchmark`). The demo above runs the built CLI live on the same synthetic inputs (`npm run demo`; regenerate the GIF with `node scripts/demo.mjs | python3 scripts/render-demo-gif.py docs/demo.gif`, which needs Pillow):
 
 - **Native 20-page financial ledger (Tier 1)**: 182 ms (110.1 pages/s), `clean` (score 100), 20 tables detected, 0 OCR calls.
 - **Scanned 1-page invoice (Tier 2 offline tesseract.js, 200 DPI)**: 1,196 ms (1.20 s/page), verified `eng.traineddata.gz` SHA-256, zero network attempts.
