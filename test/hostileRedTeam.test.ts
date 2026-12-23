@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { extractPdf } from "../src/index.js";
 import {
@@ -55,21 +56,20 @@ describe("Hostile-PDF red-team and sandbox isolation", () => {
     expect(res.review?.tier).toBe("clean");
   });
 
-  it("handles encrypted PDFs from probe fixtures when present", async () => {
-    const userEncPath = "/workspace/pdf-spec-research/probe/hostile/enc-user.pdf";
-    const ownerEncPath = "/workspace/pdf-spec-research/probe/hostile/enc-owner-only.pdf";
-    if (existsSync(userEncPath)) {
-      const userEnc = new Uint8Array(readFileSync(userEncPath));
-      const res = await extractPdf(userEnc, { review: true });
-      expect(res.emptyReason).toBe("encrypted");
-      expect(res.review?.tier).toBe("review_required");
-    }
-    if (existsSync(ownerEncPath)) {
-      const ownerEnc = new Uint8Array(readFileSync(ownerEncPath));
-      const res = await extractPdf(ownerEnc, { review: true });
-      expect(res.emptyReason).toBeUndefined();
-      expect(res.review?.flags.some((f) => f.code === "encrypted_permissions_only")).toBe(true);
-    }
+  it("handles user-password and owner-password encrypted PDFs", async () => {
+    const userEnc = new Uint8Array(
+      readFileSync(fileURLToPath(new URL("./fixtures/encrypted/enc-user.pdf", import.meta.url))),
+    );
+    const userRes = await extractPdf(userEnc, { review: true });
+    expect(userRes.emptyReason).toBe("encrypted");
+    expect(userRes.review?.tier).toBe("review_required");
+
+    const ownerEnc = new Uint8Array(
+      readFileSync(fileURLToPath(new URL("./fixtures/encrypted/enc-owner-only.pdf", import.meta.url))),
+    );
+    const ownerRes = await extractPdf(ownerEnc, { review: true });
+    expect(ownerRes.emptyReason).toBeUndefined();
+    expect(ownerRes.review?.flags.some((f) => f.code === "encrypted_permissions_only")).toBe(true);
   });
 
   it("makes zero network calls when running built CLI under network-deny preload", () => {

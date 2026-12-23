@@ -57,7 +57,7 @@ export default defineConfig(
     languageOptions: {
       parserOptions: { projectService: false },
       globals: Object.fromEntries(
-        ["Buffer", "console", "fetch", "performance", "process", "setTimeout", "TextDecoder", "TextEncoder"].map((name) => [
+        ["Buffer", "console", "fetch", "performance", "process", "setTimeout", "TextDecoder", "TextEncoder", "URL"].map((name) => [
           name,
           "readonly",
         ]),

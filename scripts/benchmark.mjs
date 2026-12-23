@@ -5,12 +5,20 @@
  * Run with: npm run benchmark
  * Writes results to docs/benchmark-report.md.
  */
-import { createCanvas } from "@napi-rs/canvas";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { extractPdf } from "../dist/index.js";
 import { createTesseractAdapter } from "../packages/ocr-tesseract/dist/index.js";
+
+const { createCanvas, GlobalFonts } = createRequire(import.meta.url)("@napi-rs/canvas");
+// Render with the bundled DejaVu Sans Bold so the fixture is identical on every OS.
+GlobalFonts.registerFromPath(
+  fileURLToPath(new URL("../test/fixtures/fonts/DejaVuSans-Bold.ttf", import.meta.url)),
+  "DejaVu Sans",
+);
 
 function esc(s) {
   return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");

@@ -6,9 +6,15 @@
  * used by scripts/benchmark.mjs.
  */
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
-const { createCanvas } = createRequire(import.meta.url)("@napi-rs/canvas");
+const { createCanvas, GlobalFonts } = createRequire(import.meta.url)("@napi-rs/canvas");
+// Render with the bundled DejaVu Sans Bold so the fixture is identical on every OS.
+GlobalFonts.registerFromPath(
+  fileURLToPath(new URL("../../test/fixtures/fonts/DejaVuSans-Bold.ttf", import.meta.url)),
+  "DejaVu Sans",
+);
 
 const escapeText = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 

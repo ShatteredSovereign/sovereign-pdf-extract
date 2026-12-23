@@ -9,6 +9,7 @@ import { formatReviewSummaryLine, sanitizeTerminalText } from "../src/extractCli
 import { extractAmountTokens, isAmountToken, parsePageSpec } from "../src/geometry.js";
 import type { FeedbackProcess } from "../src/feedbackSystem.js";
 import { buildFinancialTablePdf, buildHostileActionsAndFormsPdf } from "./pdfFixtureBuilder.js";
+import { TEST_FONT_FAMILY } from "./fixtures/fonts/registerTestFont.js";
 
 function makeIo(): {
   out: (t: string) => void;
@@ -201,7 +202,7 @@ describe("CLI, argument parsing, geometry helpers and feedback command", () => {
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, 300, 100);
       ctx.fillStyle = "#000";
-      ctx.font = "bold 28px DejaVu Sans";
+      ctx.font = "28px " + TEST_FONT_FAMILY;
       ctx.fillText("TOTAL 88.00", 20, 60);
       const pngPath = join(tmp, "receipt.png");
       writeFileSync(pngPath, cv.toBuffer("image/png"));

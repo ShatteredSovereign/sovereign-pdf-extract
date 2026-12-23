@@ -11,6 +11,7 @@ import {
 import { exportEscalationsToDir, extractPdf } from "../src/index.js";
 import type { OcrAdapter, VisionCallback } from "../src/index.js";
 import { buildScannedPdf } from "./pdfFixtureBuilder.js";
+import { TEST_FONT_FAMILY } from "./fixtures/fonts/registerTestFont.js";
 
 function renderSyntheticReceiptCanvas(lines: readonly string[]): {
   png: Uint8Array;
@@ -25,7 +26,7 @@ function renderSyntheticReceiptCanvas(lines: readonly string[]): {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "#000000";
-  ctx.font = "bold 36px sans-serif";
+  ctx.font = "36px " + TEST_FONT_FAMILY;
   lines.forEach((line, idx) => {
     ctx.fillText(line, 40, 80 + idx * 70);
   });
