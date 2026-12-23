@@ -6,11 +6,21 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ### Added
 
+- Repository: `.github/FUNDING.yml`, `.github/dependabot.yml` (weekly npm and GitHub Actions updates) and `.editorconfig`, matching the sibling repositories.
+- README: Feedback, Comparison and Star/feedback-link sections, and a note that the package is ESM only (CommonJS can still `require()` it on Node 22.12 and newer).
+- Repository: GitHub Actions in `.github/workflows` are pinned to full commit SHAs, with the version in a comment so Dependabot can update them.
+- Repository: `.github/workflows/release.yml` publishes a `v*` tag to npm with provenance (`npm publish --provenance`) after checking that the tag matches `package.json` and running `verify` and `smoke`, then attaches the packed tarball to the GitHub Release. It uses npm trusted publishing (OIDC), which must be configured on npmjs.com before the first tagged release.
+- Repository: `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `.github/PULL_REQUEST_TEMPLATE.md` and `llms.txt`.
+- Repository: `CHANGELOG.md` is included in the npm package.
+- `examples/`: a runnable Node.js example that uses the built package from a checkout.
+- README: a "More from Tyler" section linking the GitHub profile and the other public repositories.
+- CONTRIBUTING: documents the CI platform policy (Ubuntu and Windows required, macOS optional).
 - Interactive command line: `--help` and `feedback --help` end with `Star it on GitHub` and `Send feedback` links, and an interactive `feedback` draft ends with one line pointing to the repository. The lines appear only for a person at a terminal. They are not printed when output is piped or redirected, when a CI variable is set, or with `--json` or `--format json|sarif`. Running the command with no arguments shows the same help. `extract --help` is not changed. Library imports print nothing, and no install script was added.
 
 ### Fixed
 
 - Isolated child process: the worker exited right after `process.send(result)`, which could drop IPC results above roughly 100 KB, so valid PDFs with large layout output came back as `parser_crashed` from the isolated CLI (the default). The worker now waits for the IPC write to finish before exiting. Found by the new scale benchmark; covered by `test/isolatedLargeResult.test.ts`.
+- Tests: `test/cliStarLinks.test.ts` reuses the existing build when it is newer than the sources, and its build hook has a 120 second timeout instead of the default 10 seconds.
 
 ### Added
 
@@ -20,6 +30,12 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 ### Added
 
 - `check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and every other command stays offline. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.
+
+### Changed
+
+- README: the Install section no longer shows `npm install sovereign-pdf-extract` and `npm install sovereign-pdf-extract-ocr-tesseract`, which fail because neither package is on npm yet. It gives clone, build and pack instructions instead.
+- Tests: the coverage thresholds are raised from 85% for everything to 95% statements, 95% lines, 95% functions and 88% branches, close to the measured 96.8%, 98.0%, 97.0% and 91.6%.
+
 
 ## [0.1.0] - 2026-12-22
 
