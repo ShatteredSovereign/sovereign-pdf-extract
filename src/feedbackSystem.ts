@@ -10,6 +10,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { closeSync, openSync, readSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
+import { processTerminalFacts, showStarLinks } from "./cliStarLinks.js";
 import { runFeedback } from "./feedbackCli.js";
 import type { FeedbackIo, FeedbackRuntime, RunResult } from "./feedbackCli.js";
 
@@ -171,7 +172,7 @@ export interface FeedbackProcess {
   /** Standard input. */
   readonly stdin: Readable & { readonly isTTY?: boolean };
   /** Standard output. */
-  readonly stdout: Writable;
+  readonly stdout: Writable & { readonly isTTY?: boolean };
   /** Standard error. */
   readonly stderr: Writable;
   /** Node.js platform name. */
@@ -237,6 +238,15 @@ export async function feedbackMain(
   proc: FeedbackProcess,
 ): Promise<number> {
   const io = terminalIo(proc.stdin, proc.stdout, proc.stderr, proc.stdin.isTTY === true);
+  // Links only for a person at a terminal, never in CI or when output is piped (cliStarLinks.ts).
+  const ioWithLinks: FeedbackIo = {
+    ...io,
+    starLinks: showStarLinks({
+      ...processTerminalFacts(argv),
+      stdoutIsTty: proc.stdout.isTTY === true,
+      stdinIsTty: proc.stdin.isTTY === true,
+    }),
+  };
   const runtime: FeedbackRuntime = {
     pkg,
     ...(editor === undefined ? {} : { editor }),
@@ -248,7 +258,7 @@ export async function feedbackMain(
     runGh: (args, input) => runGhTool(args, input, proc.spawn),
   };
   try {
-    return await runFeedback(argv, io, runtime, command);
+    return await runFeedback(argv, ioWithLinks, runtime, command);
   } finally {
     io.close();
   }

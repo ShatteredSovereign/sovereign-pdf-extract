@@ -4,6 +4,10 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Interactive command line: `--help` and `feedback --help` end with `Star it on GitHub` and `Send feedback` links, and an interactive `feedback` draft ends with one line pointing to the repository. The lines appear only for a person at a terminal. They are not printed when output is piped or redirected, when a CI variable is set, or with `--json` or `--format json|sarif`. Running the command with no arguments shows the same help. `extract --help` is not changed. Library imports print nothing, and no install script was added.
+
 ### Fixed
 
 - Isolated child process: the worker exited right after `process.send(result)`, which could drop IPC results above roughly 100 KB, so valid PDFs with large layout output came back as `parser_crashed` from the isolated CLI (the default). The worker now waits for the IPC write to finish before exiting. Found by the new scale benchmark; covered by `test/isolatedLargeResult.test.ts`.

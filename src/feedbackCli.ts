@@ -9,6 +9,7 @@
 import { parseArgs } from "node:util";
 import { buildFeedbackReport, detectContext, feedbackUrl } from "./feedback.js";
 import type { FeedbackContext, FeedbackInput, FeedbackKind, FeedbackLink, FeedbackReport } from "./feedback.js";
+import { STAR_LINKS_FEEDBACK, STAR_LINKS_HELP } from "./cliStarLinks.js";
 
 /** Where the command reads answers from and writes to. */
 export interface FeedbackIo {
@@ -20,6 +21,8 @@ export interface FeedbackIo {
   readonly interactive: boolean;
   /** Ask one question and return the typed answer. */
   readonly ask: (question: string) => Promise<string>;
+  /** True only when a person is reading in a terminal outside CI; adds the Star/Feedback links. Absent means no links. */
+  readonly starLinks?: boolean;
 }
 
 /** Result of running an external program. */
@@ -252,6 +255,7 @@ async function deliver(report: FeedbackReport, flags: Flags, io: FeedbackIo, run
   } else if (flags["no-open"] !== true) {
     io.out((await runtime.openUrl(link.url)) ? "Opened in your browser.\n" : "Could not open a browser; use the link above.\n");
   }
+  if (io.starLinks === true) io.out(STAR_LINKS_FEEDBACK);
   return FEEDBACK_OK;
 }
 
@@ -273,7 +277,7 @@ export async function runFeedback(argv: readonly string[], io: FeedbackIo, runti
     return FEEDBACK_USAGE_ERROR;
   }
   if (flags.help === true) {
-    io.out(feedbackUsage(command));
+    io.out(io.starLinks === true ? feedbackUsage(command) + STAR_LINKS_HELP + "\n" : feedbackUsage(command));
     return FEEDBACK_OK;
   }
   const input = await collect(flags, io, runtime);

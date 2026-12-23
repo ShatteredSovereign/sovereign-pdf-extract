@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./cliStarLinks.js";
 import { runCheckUpdate } from "./checkUpdate.js";
 import type { CheckUpdateOptions } from "./checkUpdate.js";
 import { runExtract } from "./extractCli.js";
@@ -34,6 +35,23 @@ export function mainUsage(pkg: CliPackage): string {
 }
 
 /**
+ * Print the top-level help (exit 0) or, for an unknown command, the same text on standard error (exit 2).
+ * Help for a person at a terminal ends with the Star/Feedback links (cliStarLinks.ts); errors never do.
+ */
+function showHelpOrUnknown(
+  argv: readonly string[],
+  pkg: CliPackage,
+  io: ExtractIo,
+  terminal: (argv: readonly string[]) => TerminalFacts,
+): number {
+  const command = argv[0];
+  const help = command === undefined || command === "--help" || command === "-h";
+  const links = help && showStarLinks(terminal(argv));
+  (help ? io.out : io.err)(links ? mainUsage(pkg) + STAR_LINKS_HELP + "\n" : mainUsage(pkg));
+  return help ? 0 : 2;
+}
+
+/**
  * Run the command line.
  *
  * @param argv - Arguments after the program name.
@@ -47,6 +65,7 @@ export async function cliMain(
   io: ExtractIo,
   proc: FeedbackProcess,
   update: CheckUpdateOptions = {},
+  terminal: (argv: readonly string[]) => TerminalFacts = processTerminalFacts,
 ): Promise<number> {
   const [command, ...rest] = argv;
   const run = "npx " + pkg.name;
@@ -57,7 +76,5 @@ export async function cliMain(
     io.out(pkg.version + "\n");
     return 0;
   }
-  const help = command === undefined || command === "--help" || command === "-h";
-  (help ? io.out : io.err)(mainUsage(pkg));
-  return help ? 0 : 2;
+  return showHelpOrUnknown(argv, pkg, io, terminal);
 }
