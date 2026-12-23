@@ -1,0 +1,6 @@
+# Blank issues stay off so every report carries the details the forms ask for.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract/security/advisories/new
+    about: Use GitHub private vulnerability reporting. Please do not open a public issue for a security problem.

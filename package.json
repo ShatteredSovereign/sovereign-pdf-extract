@@ -1,0 +1,77 @@
+{
+  "name": "sovereign-pdf-extract",
+  "version": "0.1.0",
+  "description": "Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, bounding-box citations, and hostile-PDF sandboxing.",
+  "license": "MIT",
+  "author": "Tyler Tolbert",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sovereign-pdf-extract": "./dist/feedbackBin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "pdf",
+    "ocr",
+    "text-extraction",
+    "pdfjs",
+    "tesseract",
+    "offline",
+    "local-first",
+    "review-flags",
+    "rag",
+    "accounting"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && npm run build -w packages/ocr-tesseract",
+    "typecheck": "tsc --noEmit && npm run typecheck -w packages/ocr-tesseract",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run build",
+    "prepublishOnly": "npm run verify",
+    "prepare": "npm run build",
+    "smoke": "node scripts/smoke/run.mjs",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-jsdoc": "^65.8.5",
+    "typescript": "^5.4.0",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-pdf-extract.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-pdf-extract/issues"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-pdf-extract#readme"
+}

@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 'Tip: run `npx sovereign-ooxml-text-extract feedback` and it will draft this for you, with your home directory, keys and tokens removed, and open this form pre-filled. Do not paste API keys, tokens, passwords, private file contents or personal data. Replace them with placeholders before submitting. Security problems go through the private reporting link on the issue chooser, not here.'
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 'What happened?'
+      description: 'What you did and what you saw.'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 'What did you expect instead?'
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 'Steps or a minimal example to reproduce'
+      description: 'A short, self-contained example is the most useful thing you can give.'
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 'Package version or commit'
+      description: 'From `package.json` or `git rev-parse --short HEAD`.'
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: 'Node.js version'
+      description: 'Output of `node --version`.'
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 'Operating system'
+      description: 'For example Ubuntu 24.04, macOS 15 or Windows 11.'
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 'Output or error messages'
+      description: 'Paste only what is relevant, with secrets removed.'
+      render: text
+    validations:
+      required: false

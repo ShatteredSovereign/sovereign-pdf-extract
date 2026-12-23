@@ -1,0 +1,47 @@
+{
+  "name": "sovereign-pdf-extract-ocr-tesseract",
+  "version": "0.1.0",
+  "description": "Offline Tesseract.js Tier 2 OCR adapter and PDF page rasterizer for sovereign-pdf-extract, with bundled English traineddata.",
+  "license": "MIT",
+  "author": "Tyler Tolbert",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "tessdata/eng.traineddata.gz",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "tesseract.js": "7.0.0"
+  },
+  "peerDependencies": {
+    "sovereign-pdf-extract": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "sovereign-pdf-extract": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-pdf-extract.git",
+    "directory": "packages/ocr-tesseract"
+  }
+}

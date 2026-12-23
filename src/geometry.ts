@@ -1,0 +1,169 @@
+/**
+ * Display-space coordinate transforms, bounding-box math, amount-token matching and page-range parsing.
+ *
+ * @packageDocumentation
+ */
+
+import type { BBox } from "./reviewTypes.js";
+
+/** Six-element 2D affine transformation matrix [a, b, c, d, e, f]. */
+export type Matrix6 = readonly [number, number, number, number, number, number];
+
+/** Round a coordinate to 2 decimal places (PDF points, spec 7.2). */
+export function round2(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 100) / 100;
+}
+
+/** Multiply two 2D affine matrices (m1 * m2). */
+export function multiplyMatrix(m1: Matrix6, m2: Matrix6): Matrix6 {
+  return [
+    m1[0] * m2[0] + m1[2] * m2[1],
+    m1[1] * m2[0] + m1[3] * m2[1],
+    m1[0] * m2[2] + m1[2] * m2[3],
+    m1[1] * m2[2] + m1[3] * m2[3],
+    m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+    m1[1] * m2[4] + m1[3] * m2[5] + m1[5],
+  ];
+}
+
+/** Apply an affine matrix to a 2D point. */
+export function applyMatrix(m: Matrix6, x: number, y: number): readonly [number, number] {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+/** Transform a rectangle in PDF user space through a viewport matrix into a clamped display-space BBox. */
+export function rectToDisplayBBox(
+  vpTransform: Matrix6,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  pageWidth: number,
+  pageHeight: number,
+): BBox {
+  const corners = [
+    applyMatrix(vpTransform, x0, y0),
+    applyMatrix(vpTransform, x1, y0),
+    applyMatrix(vpTransform, x0, y1),
+    applyMatrix(vpTransform, x1, y1),
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [cx, cy] of corners) {
+    if (cx < minX) minX = cx;
+    if (cy < minY) minY = cy;
+    if (cx > maxX) maxX = cx;
+    if (cy > maxY) maxY = cy;
+  }
+  return clampBBox([minX, minY, maxX, maxY], pageWidth, pageHeight);
+}
+
+/** Clamp a bounding box to lie inside [0, pageWidth] x [0, pageHeight], rounded to 0.01. */
+export function clampBBox(box: BBox, pageWidth: number, pageHeight: number): BBox {
+  const x0 = round2(Math.max(0, Math.min(pageWidth, Math.min(box[0], box[2]))));
+  const y0 = round2(Math.max(0, Math.min(pageHeight, Math.min(box[1], box[3]))));
+  const x1 = round2(Math.max(x0, Math.min(pageWidth, Math.max(box[0], box[2]))));
+  const y1 = round2(Math.max(y0, Math.min(pageHeight, Math.max(box[1], box[3]))));
+  return [x0, y0, x1, y1];
+}
+
+/** Compute area of a bounding box in square points. */
+export function bboxArea(box: BBox): number {
+  return Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1]);
+}
+
+/** Compute intersection area of two bounding boxes. */
+export function bboxIntersectionArea(a: BBox, b: BBox): number {
+  const ix0 = Math.max(a[0], b[0]);
+  const iy0 = Math.max(a[1], b[1]);
+  const ix1 = Math.min(a[2], b[2]);
+  const iy1 = Math.min(a[3], b[3]);
+  if (ix1 <= ix0 || iy1 <= iy0) return 0;
+  return (ix1 - ix0) * (iy1 - iy0);
+}
+
+/** Return true when `a` and `b` overlap by at least `minRatio` of the smaller box's area. */
+export function bboxesOverlap(a: BBox, b: BBox, minRatio = 0.2): boolean {
+  const minArea = Math.min(bboxArea(a), bboxArea(b));
+  if (minArea <= 0) return false;
+  return bboxIntersectionArea(a, b) / minArea >= minRatio;
+}
+
+/** Compute the enclosing bounding box of a non-empty list of boxes. */
+export function unionBBoxes(boxes: readonly BBox[]): BBox {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const b of boxes) {
+    if (b[0] < x0) x0 = b[0];
+    if (b[1] < y0) y0 = b[1];
+    if (b[2] > x1) x1 = b[2];
+    if (b[3] > y1) y1 = b[3];
+  }
+  return [round2(x0), round2(y0), round2(x1), round2(y1)];
+}
+
+/**
+ * Matches printed financial/numeric amount tokens: optional currency symbol,
+ * digits with optional thousands separators, decimal part (or currency-prefixed integer),
+ * optional leading/trailing minus or surrounding parentheses, and optional CR/DR suffix.
+ */
+const AMOUNT_TOKEN_RE =
+  /^(?:\()?[-+]?(?:[$€£¥]\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})[-+]?(?:\))?(?:\s?(?:CR|DR))?$|^(?:\()?[-+]?[$€£¥]\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?[-+]?(?:\))?(?:\s?(?:CR|DR))?$/i;
+
+/** Return true if a trimmed token looks like a financial amount or decimal figure. */
+export function isAmountToken(token: string): boolean {
+  const trimmed = token.trim();
+  if (trimmed.length === 0) return false;
+  return AMOUNT_TOKEN_RE.test(trimmed);
+}
+
+/** Extract all amount tokens from a line of text. */
+export function extractAmountTokens(text: string): string[] {
+  const parts = text.split(/[\s\t]+/);
+  const out: string[] = [];
+  for (const part of parts) {
+    const cleaned = part.replace(/^[,;:]+|[,;:]+$/g, "");
+    if (isAmountToken(cleaned)) {
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+/**
+ * Parse a 1-based page specification like `"1-5,9"` into sorted unique page numbers.
+ * Throws an Error with a clear message on invalid syntax.
+ */
+export function parsePageSpec(spec: string): number[] {
+  const pages = new Set<number>();
+  const segments = spec.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+  if (segments.length === 0) {
+    throw new Error("Empty page specification.");
+  }
+  for (const seg of segments) {
+    const rangeMatch = /^(\d+)-(\d+)$/.exec(seg);
+    if (rangeMatch !== null) {
+      const start = Number(rangeMatch[1]);
+      const end = Number(rangeMatch[2]);
+      if (start < 1 || end < start || end > 1_000_000) {
+        throw new Error(`Invalid page range: "${seg}".`);
+      }
+      for (let p = start; p <= end; p += 1) pages.add(p);
+      continue;
+    }
+    if (!/^\d+$/.test(seg)) {
+      throw new Error(`Invalid page number: "${seg}".`);
+    }
+    const pageNum = Number(seg);
+    if (pageNum < 1 || pageNum > 1_000_000) {
+      throw new Error(`Invalid page number: "${seg}".`);
+    }
+    pages.add(pageNum);
+  }
+  return [...pages].sort((a, b) => a - b);
+}

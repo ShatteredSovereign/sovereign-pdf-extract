@@ -1,0 +1,58 @@
+/**
+ * Command dispatch for the package's executable: "extract" and "feedback", plus help and version.
+ *
+ * @packageDocumentation
+ */
+
+import { runExtract } from "./extractCli.js";
+import type { ExtractIo } from "./extractCli.js";
+import { feedbackMain } from "./feedbackSystem.js";
+import type { FeedbackProcess } from "./feedbackSystem.js";
+
+/** Package name and version, as read from package.json. */
+export interface CliPackage {
+  /** Package name. */
+  readonly name: string;
+  /** Package version. */
+  readonly version: string;
+}
+
+/** Help shown when no command, or --help, is given. */
+export function mainUsage(pkg: CliPackage): string {
+  const run = "npx " + pkg.name;
+  return (
+    pkg.name + " " + pkg.version + " extracts text, layout and review flags from PDFs and images locally.\n" +
+    "Usage:\n" +
+    "  " + run + " extract <file> [--json]    Extract text and review flags (run with --help for options).\n" +
+    "  " + run + " feedback                   Report a bug or request a feature (run with --help for options).\n" +
+    "  " + run + " --version                  Show the version.\n" +
+    "In code, see the README.\n"
+  );
+}
+
+/**
+ * Run the command line.
+ *
+ * @param argv - Arguments after the program name.
+ * @param pkg - Package name and version.
+ * @param io - Output for extract, help and version.
+ * @param proc - The process the feedback command runs in.
+ */
+export async function cliMain(
+  argv: readonly string[],
+  pkg: CliPackage,
+  io: ExtractIo,
+  proc: FeedbackProcess,
+): Promise<number> {
+  const [command, ...rest] = argv;
+  const run = "npx " + pkg.name;
+  if (command === "feedback") return feedbackMain(rest, pkg, run, undefined, proc);
+  if (command === "extract") return runExtract(rest, io, pkg.version, run);
+  if (command === "--version" || command === "-v") {
+    io.out(pkg.version + "\n");
+    return 0;
+  }
+  const help = command === undefined || command === "--help" || command === "-h";
+  (help ? io.out : io.err)(mainUsage(pkg));
+  return help ? 0 : 2;
+}
