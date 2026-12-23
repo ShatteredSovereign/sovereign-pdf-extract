@@ -56,6 +56,14 @@ describe("CLI, argument parsing, geometry helpers and feedback command", () => {
     expect(extractAmountTokens("Total $1,250.00 vs ($300.50)")).toEqual(["$1,250.00", "($300.50)"]);
   });
 
+  it("strips leading and trailing punctuation from amount tokens, including long runs", () => {
+    expect(extractAmountTokens(",,$1,250.00;; ::(300.50): ;,, ./;: 42.00, x,,")).toEqual(["$1,250.00", "(300.50)", "42.00"]);
+    const run = ",".repeat(200_000);
+    const started = performance.now();
+    expect(extractAmountTokens(run + " " + run + "12.50" + run + " x" + run)).toEqual(["12.50"]);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
   it("parses extract CLI options and rejects bad flags", () => {
     const ok = parseExtractArgs([
       "doc.pdf",

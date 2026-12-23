@@ -6,6 +6,7 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ### Added
 
+- Command line: when a file that is not a PDF is named `.docx`, `.xlsx`, `.pptx`, `.docm`, `.xlsm` or `.pptm` (any letter case), standard error gets `extract: <file>: not a PDF file. For Office files (.docx, .xlsx, .pptx), see sovereign-ooxml-text-extract (https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract).` Before, this case printed nothing on standard error. Standard output, JSON results and exit codes are unchanged, and other non-PDF inputs get no hint.
 - Repository: `.github/FUNDING.yml`, `.github/dependabot.yml` (weekly npm and GitHub Actions updates) and `.editorconfig`, matching the sibling repositories.
 - README: Feedback, Comparison and Star/feedback-link sections, and a note that the package is ESM only (CommonJS can still `require()` it on Node 22.12 and newer).
 - Repository: GitHub Actions in `.github/workflows` are pinned to full commit SHAs, with the version in a comment so Dependabot can update them.
@@ -19,6 +20,8 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ### Fixed
 
+- Feedback redaction: the home directory's trailing `/` and `\` characters are now trimmed by a linear scan instead of a `/[\\/]+$/` replace, which CodeQL flagged as polynomial (`js/polynomial-redos`). Results are unchanged.
+- Amount token extraction: leading and trailing `,`, `;` and `:` are trimmed by a linear scan instead of a replace CodeQL flagged as polynomial (`js/polynomial-redos`). Results are unchanged.
 - Isolated child process: the worker exited right after `process.send(result)`, which could drop IPC results above roughly 100 KB, so valid PDFs with large layout output came back as `parser_crashed` from the isolated CLI (the default). The worker now waits for the IPC write to finish before exiting. Found by the new scale benchmark; covered by `test/isolatedLargeResult.test.ts`.
 - Tests: `test/cliStarLinks.test.ts` reuses the existing build when it is newer than the sources, and its build hook has a 120 second timeout instead of the default 10 seconds.
 

@@ -364,6 +364,19 @@ describe("redactText: people and places", () => {
     expect(clean("/a/b", { env: {}, homeDir: "///" })).toBe("/a/b");
   });
 
+  it("matches a home directory written with trailing separators", () => {
+    for (const home of ["/home/fakeuser/", "/home/fakeuser///", "/home/fakeuser\\", "/home/fakeuser/\\/"]) {
+      expect(clean("see /home/fakeuser/notes and /home/fakeuser end", { env: {}, homeDir: home })).toBe("see ~/notes and ~ end");
+    }
+    expect(clean("C:\\Users\\fake\\a", { env: {}, homeDir: "C:\\Users\\fake\\" })).toBe("~\\a");
+  });
+
+  it("trims a long run of trailing separators from the home directory", () => {
+    const slashes = "/".repeat(20_000) + "\\".repeat(20_000);
+    const home = "/home/fakeuser" + slashes;
+    expect(clean("see " + home + "file", { env: {}, homeDir: home })).toBe("see ~" + slashes + "file");
+  });
+
   it("uses the current user's home directory and environment by default", () => {
     expect(redactText("plain text")).toBe("plain text");
   });
