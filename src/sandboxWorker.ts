@@ -68,6 +68,27 @@ function startSelfMemoryWatchdog(memoryMb: number | undefined): void {
   timer.unref();
 }
 
+/**
+ * Send the response to the parent and wait until it has been written to the IPC channel.
+ *
+ * `process.send` queues large messages asynchronously. Exiting right after the call
+ * dropped results above roughly 100 KB, so valid PDFs came back as `parser_crashed`
+ * from the isolated CLI even though in-process extraction succeeded.
+ */
+async function sendResponse(response: SandboxResponse): Promise<void> {
+  const send = process.send?.bind(process);
+  if (send === undefined || !process.connected) return;
+  await new Promise<void>((resolve) => {
+    try {
+      send(response, () => {
+        resolve();
+      });
+    } catch {
+      resolve();
+    }
+  });
+}
+
 async function handleRequest(req: SandboxRequest): Promise<void> {
   let adapter: OcrAdapter | undefined;
   startSelfMemoryWatchdog(req.options.limits?.memoryMb);
@@ -80,11 +101,11 @@ async function handleRequest(req: SandboxRequest): Promise<void> {
     }
     const result = await extractPdfInProcess(bytes, opts);
     const response: SandboxResponse = { ok: true, result: serializeExtraction(result) };
-    process.send?.(response);
+    await sendResponse(response);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const response: SandboxResponse = { ok: false, message };
-    process.send?.(response);
+    await sendResponse(response);
   } finally {
     if (adapter?.dispose !== undefined) {
       await adapter.dispose().catch(() => undefined);

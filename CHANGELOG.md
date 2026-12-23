@@ -4,6 +4,15 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Isolated child process: the worker exited right after `process.send(result)`, which could drop IPC results above roughly 100 KB, so valid PDFs with large layout output came back as `parser_crashed` from the isolated CLI (the default). The worker now waits for the IPC write to finish before exiting. Found by the new scale benchmark; covered by `test/isolatedLargeResult.test.ts`.
+
+### Added
+
+- `npm run bench` (`scripts/bench.mjs`): seeded scale benchmark over 50, 250 and 1,000 page native PDFs plus a 40-document CLI corpus, reporting throughput, latency, SHA-256 output repeatability and memory. Recorded results are in `docs/benchmarks.md`.
+- Demo GIF now also shows a committed conformance fixture, the manual `check-update` command and the conformance suite result.
+
 ### Added
 
 - `check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and every other command stays offline. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.
