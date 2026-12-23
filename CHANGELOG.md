@@ -6,7 +6,7 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ### Added
 - **Tier 1 native PDF extractor** backed by `pdfjs-dist` `6.5.438` with `isEvalSupported: false`, `enableScripting: false`, `enableXfa: false`, local asset paths, display-space line bounding boxes, multi-column detection, conservative financial table detection, image inventory, rotation normalization, AcroForm/XFA/annotation/JS/Launch/attachment/incremental-update detection, and invisible-text shadow-attack detection (rendering modes 3 and 7).
-- **Child-process isolation** (`isolate: true`, default in CLI) with `--max-old-space-size`, Linux RSS watchdog, wall-clock timeout, and structured `budget_exceeded` / `parser_crashed` failures.
+- **Child-process isolation** (`isolate: true`, default in CLI) with `--max-old-space-size`, a cross-OS memory watchdog inside the child (plus a Linux RSS poll in the parent), wall-clock timeout, and structured `budget_exceeded` / `parser_crashed` failures.
 - **Exact `sovereign-ooxml-text-extract@0.3.0` review contract parity**: `review.flags`, `review.fidelityScore`, `review.tier`, identical penalty weights/caps/sort order, PDF location variant, and 37 deterministic PDF/OCR + shared flag codes.
 - **Optional offline Tier 2 OCR companion (`sovereign-pdf-extract-ocr-tesseract`)**: `tesseract.js` 7.0.0 + `@napi-rs/canvas` + bundled SHA-256-verified `eng.traineddata.gz`, running only on Tier 1 flagged pages/regions or standalone PNG/JPEG/TIFF images with zero network calls.
 - **Tier 3 selective escalation**: `--export-escalations <dir>` (safe `manifest.json` + `<16-hex>.png` with symlink refusal) and caller-supplied `VisionCallback` returning `agent_read` resolutions that never mutate `text`, `lines`, or `review.tier`.

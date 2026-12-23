@@ -79,7 +79,7 @@ See [`docs/benchmark-report.md`](./docs/benchmark-report.md) (reproduce with `np
 - **OCR accuracy**: Tesseract.js is reliable on clean scans but weaker on skewed phone photos of crumpled receipts; a RapidOCR/ONNX adapter is planned for a later companion package.
 - **Signatures & XFA**: Digital signatures and XFA forms are detected and flagged (`digital_signature_present`, `xfa_form`) but not cryptographically verified or rendered.
 - **HEIC images**: Not supported in v0.1 (PNG, JPEG, TIFF are supported).
-- **OS network isolation**: Code-level offline guarantees (bytes-only input, local asset paths, SHA-256-pinned local tessdata, network-deny tests) apply on all OSes; RSS watchdog uses `/proc/<pid>/statm` on Linux alongside V8 `--max-old-space-size` on all OSes.
+- **OS network isolation**: Code-level offline guarantees (bytes-only input, local asset paths, SHA-256-pinned local tessdata, network-deny tests) apply on all OSes; the memory cap is enforced on every OS by a watchdog inside the isolated child that reads its own resident memory (plus the parent's `/proc/<pid>/statm` poll on Linux and V8 `--max-old-space-size`).
 
 ## License
 
