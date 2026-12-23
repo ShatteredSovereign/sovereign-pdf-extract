@@ -99,6 +99,10 @@ See [`docs/benchmark-report.md`](./docs/benchmark-report.md) (reproduce with `np
 - **HEIC images**: Not supported in v0.1 (PNG, JPEG, TIFF are supported).
 - **OS network isolation**: Code-level offline guarantees (bytes-only input, local asset paths, SHA-256-pinned local tessdata, network-deny tests) apply on all OSes; the memory cap is enforced on every OS by a watchdog inside the isolated child that reads its own resident memory (plus the parent's `/proc/<pid>/statm` poll on Linux and V8 `--max-old-space-size`).
 
+## Conformance
+
+Versioned cross-language JSON conformance vectors live in [`conformance/`](conformance/README.md) and are verified in CI via `test/conformance.test.ts`.
+
 ## License
 
 MIT — Copyright (c) 2026 Tyler Tolbert. Uses `pdfjs-dist` (Apache-2.0); optional OCR companion uses `tesseract.js` (Apache-2.0) and `@napi-rs/canvas` (MIT).

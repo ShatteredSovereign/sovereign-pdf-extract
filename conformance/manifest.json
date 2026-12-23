@@ -1,0 +1,71 @@
+{
+  "conformanceVersion": "1.0",
+  "suite": "sovereign-pdf-extract",
+  "cases": [
+    {
+      "id": "pdf-native-single-page",
+      "category": "happy",
+      "description": "Single-page native text PDF with multiple lines and currency amount",
+      "input": "cases/pdf-native-single-page/input.pdf",
+      "expected": "cases/pdf-native-single-page/expected.json"
+    },
+    {
+      "id": "pdf-native-multipage",
+      "category": "happy",
+      "description": "Two-page native text PDF preserving page order and per-page geometry",
+      "input": "cases/pdf-native-multipage/input.pdf",
+      "expected": "cases/pdf-native-multipage/expected.json"
+    },
+    {
+      "id": "pdf-native-tabular-rows",
+      "category": "happy",
+      "description": "Single-page native PDF with two aligned columns on multiple rows",
+      "input": "cases/pdf-native-tabular-rows/input.pdf",
+      "expected": "cases/pdf-native-tabular-rows/expected.json"
+    },
+    {
+      "id": "pdf-page-range-filter",
+      "category": "edge",
+      "description": "Three-page PDF extracted with pages='2-3' page range filter",
+      "options": {
+        "pages": [
+          2,
+          3
+        ]
+      },
+      "input": "cases/pdf-page-range-filter/input.pdf",
+      "expected": "cases/pdf-page-range-filter/expected.json"
+    },
+    {
+      "id": "pdf-native-with-review",
+      "category": "edge",
+      "description": "Native PDF with deterministic review report enabled",
+      "options": {
+        "review": true
+      },
+      "input": "cases/pdf-native-with-review/input.pdf",
+      "expected": "cases/pdf-native-with-review/expected.json"
+    },
+    {
+      "id": "hostile-not-a-pdf",
+      "category": "hostile",
+      "description": "Plain text bytes masquerading as PDF return emptyReason=not-a-pdf",
+      "input": "cases/hostile-not-a-pdf/input.pdf",
+      "expected": "cases/hostile-not-a-pdf/expected.json"
+    },
+    {
+      "id": "hostile-truncated-invalid-pdf",
+      "category": "hostile",
+      "description": "Truncated PDF header and corrupt body return emptyReason=invalid-pdf",
+      "input": "cases/hostile-truncated-invalid-pdf/input.pdf",
+      "expected": "cases/hostile-truncated-invalid-pdf/expected.json"
+    },
+    {
+      "id": "hostile-encrypted-pdf-trailer",
+      "category": "hostile",
+      "description": "PDF with /Encrypt dictionary in trailer returns emptyReason=encrypted",
+      "input": "cases/hostile-encrypted-pdf-trailer/input.pdf",
+      "expected": "cases/hostile-encrypted-pdf-trailer/expected.json"
+    }
+  ]
+}
