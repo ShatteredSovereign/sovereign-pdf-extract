@@ -44,6 +44,7 @@ Useful individual commands:
 | `src/sandbox.ts`, `src/sandboxWorker.ts` | Isolated child process with timeout and memory watchdog, and the worker entry. The worker is excluded from coverage. |
 | `src/cliArgs.ts`, `src/extractCli.ts`, `src/cliMain.ts` | The `extract` command: argument parsing, file reading, output and exit codes, command dispatch. `check-update` is handled by `checkUpdate.ts`, the only module that calls `fetch`. |
 | `src/feedback.ts`, `src/feedbackCli.ts`, `src/feedbackSystem.ts`, `src/feedbackBin.ts` | The `feedback` command and the executable entry point. |
+| `src/cliStarLinks.ts` | Decides whether interactive `--help`, `feedback --help` and `feedback` drafts show the Star/Feedback links. Silent for pipes, CI and machine-readable output. |
 | `packages/ocr-tesseract/` | Optional offline OCR companion: SHA-256-verified bundled `eng.traineddata.gz` and the `@napi-rs/canvas` rasterizer. |
 
 Tests live in `test/`. `test/pdfFixtureBuilder.ts` builds synthetic PDFs in memory, including hostile ones (page-tree loop, flate bomb). `test/fixtures/` holds encrypted PDFs and the bundled test font; raster fixtures render with that font so OCR output is the same on every OS. All fixture content is synthetic.
