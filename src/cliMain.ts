@@ -1,9 +1,11 @@
 /**
- * Command dispatch for the package's executable: "extract" and "feedback", plus help and version.
+ * Command dispatch for the package's executable: "extract" and "feedback", plus check-update, help and version.
  *
  * @packageDocumentation
  */
 
+import { runCheckUpdate } from "./checkUpdate.js";
+import type { CheckUpdateOptions } from "./checkUpdate.js";
 import { runExtract } from "./extractCli.js";
 import type { ExtractIo } from "./extractCli.js";
 import { feedbackMain } from "./feedbackSystem.js";
@@ -25,6 +27,7 @@ export function mainUsage(pkg: CliPackage): string {
     "Usage:\n" +
     "  " + run + " extract <file> [--json]    Extract text and review flags (run with --help for options).\n" +
     "  " + run + " feedback                   Report a bug or request a feature (run with --help for options).\n" +
+    "  " + run + " check-update [--json]       Ask npm once whether a newer version is published (manual only).\n" +
     "  " + run + " --version                  Show the version.\n" +
     "In code, see the README.\n"
   );
@@ -43,10 +46,12 @@ export async function cliMain(
   pkg: CliPackage,
   io: ExtractIo,
   proc: FeedbackProcess,
+  update: CheckUpdateOptions = {},
 ): Promise<number> {
   const [command, ...rest] = argv;
   const run = "npx " + pkg.name;
   if (command === "feedback") return feedbackMain(rest, pkg, run, undefined, proc);
+  if (command === "check-update") return runCheckUpdate(rest, pkg, io, { ...update, command: run });
   if (command === "extract") return runExtract(rest, io, pkg.version, run);
   if (command === "--version" || command === "-v") {
     io.out(pkg.version + "\n");

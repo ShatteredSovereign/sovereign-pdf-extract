@@ -42,7 +42,7 @@ Useful individual commands:
 | `src/reviewCatalog.ts` | Flag catalog, penalty weights, fidelity score, tier and the flag collector. |
 | `src/reviewTypes.ts`, `src/types.ts` | Public review and extraction types. |
 | `src/sandbox.ts`, `src/sandboxWorker.ts` | Isolated child process with timeout and memory watchdog, and the worker entry. The worker is excluded from coverage. |
-| `src/cliArgs.ts`, `src/extractCli.ts`, `src/cliMain.ts` | The `extract` command: argument parsing, file reading, output and exit codes, command dispatch. |
+| `src/cliArgs.ts`, `src/extractCli.ts`, `src/cliMain.ts` | The `extract` command: argument parsing, file reading, output and exit codes, command dispatch. `check-update` is handled by `checkUpdate.ts`, the only module that calls `fetch`. |
 | `src/feedback.ts`, `src/feedbackCli.ts`, `src/feedbackSystem.ts`, `src/feedbackBin.ts` | The `feedback` command and the executable entry point. |
 | `packages/ocr-tesseract/` | Optional offline OCR companion: SHA-256-verified bundled `eng.traineddata.gz` and the `@napi-rs/canvas` rasterizer. |
 
