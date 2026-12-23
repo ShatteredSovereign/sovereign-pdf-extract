@@ -5,7 +5,7 @@
  */
 import { beforeAll as before, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -111,13 +111,31 @@ function cleanEnv(env: Record<string, string>): Record<string, string | undefine
   return { ...clean, ...env };
 }
 
+/** True when dist/ exists and is at least as new as every file under src/ and packages/. */
+function buildIsCurrent(): boolean {
+  const built = path.join(root, "dist", "feedbackBin.js");
+  const companion = path.join(root, "packages", "ocr-tesseract", "dist", "index.js");
+  if (!existsSync(built) || !existsSync(companion)) return false;
+  const builtAt = Math.min(statSync(built).mtimeMs, statSync(companion).mtimeMs);
+  const newestSource = (dir: string): number =>
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+      .map((entry) => statSync(path.join(entry.parentPath, entry.name)).mtimeMs)
+      .reduce((a, b) => Math.max(a, b), 0);
+  return builtAt >= Math.max(newestSource(path.join(root, "src")), newestSource(path.join(root, "packages", "ocr-tesseract", "src")));
+}
+
 describe("command-line process output", () => {
   const cli = path.join(root, "dist/feedbackBin.js");
 
+  // `npm ci` and `npm run verify` build dist/ before the tests run, so the build is
+  // reused when it is newer than every source file. Rebuilding both packages inside
+  // the default 10 s hook timeout could fail on a slow or busy machine (Windows CI).
   before(() => {
+    if (buildIsCurrent()) return;
     const built = spawnSync("npm", ["run", "build"], { cwd: root, stdio: "ignore", shell: process.platform === "win32" });
     expect(built.status).toBe(0);
-  });
+  }, 120_000);
 
   // spawnSync pipes stdout and stdin, so these are the non-TTY cases.
   function run(args: string[], env: Record<string, string> = {}): { stdout: string; stderr: string; status: number | null } {

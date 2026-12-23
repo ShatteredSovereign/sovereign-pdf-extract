@@ -18,13 +18,27 @@ Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereig
 
 ## Install
 
+Neither package is on npm yet, so `npm install sovereign-pdf-extract` does not work today. Until they are published, build from source:
+
 ```bash
-npm install sovereign-pdf-extract
-# Optional offline Tier 2 OCR companion:
-npm install sovereign-pdf-extract-ocr-tesseract
+git clone https://github.com/ShatteredSovereign/sovereign-pdf-extract.git
+cd sovereign-pdf-extract
+npm ci          # also builds dist/ for both packages
+npm run verify  # optional: typecheck, lint, tests with coverage, build
 ```
 
-Requires Node.js >= 22.12.0.
+To use the library from another project, pack it and install the tarball there:
+
+```bash
+npm pack                                          # sovereign-pdf-extract-0.1.0.tgz
+npm pack -w packages/ocr-tesseract                # optional offline Tier 2 OCR companion
+# in your project:
+npm install /path/to/sovereign-pdf-extract-0.1.0.tgz
+```
+
+Inside the checkout, run the command line as `node dist/feedbackBin.js <command>`. The `npx sovereign-pdf-extract ...` commands below show the published form; until the package is on npm, use `node dist/feedbackBin.js` in their place.
+
+Requires Node.js >= 22.12.0. ESM only: the package ships no CommonJS build. On Node 22.12 and newer, CommonJS code can still load it with `require()`, because those Node versions can `require()` an ES module that has no top-level `await`.
 
 ## CLI
 
@@ -117,6 +131,39 @@ The demo above runs the built CLI live on synthetic inputs and the committed con
 - **HEIC images**: Not supported in v0.1 (PNG, JPEG, TIFF are supported).
 - **OS network isolation**: Code-level offline guarantees (bytes-only input, local asset paths, SHA-256-pinned local tessdata, network-deny tests) apply on all OSes; the memory cap is enforced on every OS by a watchdog inside the isolated child that reads its own resident memory (plus the parent's `/proc/<pid>/statm` poll on Linux and V8 `--max-old-space-size`).
 
+## Report a bug or request a feature
+
+```sh
+node dist/feedbackBin.js feedback    # inside a source checkout; npx sovereign-pdf-extract feedback once published
+```
+
+It asks what went wrong (or what you would like), drafts the issue with your package, Node.js and operating system versions, and opens a pre-filled GitHub issue. You read it, edit it and submit it from your own GitHub account. The tool sends nothing itself: no telemetry, no server and no token.
+
+Before the draft is shown, home-directory paths, API keys and tokens, e-mail addresses and environment-variable values are removed. That is pattern matching, so it can miss an unusual secret: read the draft before you submit it.
+
+Useful options: `--bug` or `--feature`, `--title`, `--message`, `--error-file <path>` (attach a log), `--out <path>` (save the full text), `--no-open` (print the link only) and `--help`.
+
+## Star and feedback links on the command line
+
+In a terminal, `--help`, `-h`, running with no command and `feedback --help` end with the repository and feedback links, and a `feedback` draft ends with one line pointing to the repository. These lines appear only when a person is reading in a terminal: they are left out when output is piped, when standard input or output is not a terminal, when a CI variable such as `CI` or `GITHUB_ACTIONS` is set, and when `--json` is used. `extract --help` is not changed, there is no install script, and nothing is contacted. Importing the library prints nothing.
+
+## Comparison
+
+Checked on 2026-12-23 against each project's README and npm metadata. Versions: pdf-parse 2.4.5 and unpdf 3.1.0 (npm). Both are built on Mozilla's PDF.js, as this package is. The table is about extracting text from PDFs locally in Node.js and knowing when that text should not be trusted.
+
+| | sovereign-pdf-extract | [pdf-parse](https://github.com/mehmet-kozan/pdf-parse) | [unpdf](https://github.com/unjs/unpdf) |
+| --- | --- | --- | --- |
+| Runtime | Node.js 22.12+ | Node.js and browser | Node.js, Bun, browsers, serverless (README says Node.js 24+) |
+| Runtime dependencies | 1 (`pdfjs-dist`, pinned) | `pdfjs-dist`, `@napi-rs/canvas` | Bundles a serverless build of PDF.js |
+| Output | Text, lines with display-space bounding boxes, tables, layout, JSON | Text, images, tables | Text per page, text items with coordinates, images, rendered pages |
+| Command line | `extract <file> [--json] [--layout] [--review]` | Not the focus of its README | Not the focus of its README |
+| Flags unreliable text | Deterministic review flags and fidelity score: invisible text, scanned pages, uncertain tables and more | Not stated in its README | Can spot scanned pages before OCR |
+| OCR | Optional offline companion, only on pages Tier 1 flags, no network | Not stated in its README | Not included; its README describes spotting scanned pages before they are sent to OCR |
+| Hostile PDF limits | Isolated child process with time and memory limits (default in the CLI) | Not stated in its README | Not stated in its README |
+| On npm | Not yet | Yes | Yes |
+
+Use pdf-parse or unpdf when you need browser or edge runtimes, image extraction or page rendering. Use this package when you want local extraction with review flags, bounding-box citations and limits on hostile files.
+
 ## Conformance
 
 Versioned cross-language JSON conformance vectors live in [`conformance/`](conformance/README.md) and are verified in CI via `test/conformance.test.ts`.
@@ -124,3 +171,13 @@ Versioned cross-language JSON conformance vectors live in [`conformance/`](confo
 ## License
 
 MIT. Copyright (c) 2026 Infinite Systems LLC. See [LICENSE](LICENSE). Uses `pdfjs-dist` (Apache-2.0); optional OCR companion uses `tesseract.js` (Apache-2.0) and `@napi-rs/canvas` (MIT).
+
+## More from Tyler
+
+Other open-source projects by [Tyler Tolbert](https://github.com/ShatteredSovereign):
+
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): SSE stream parsers for OpenAI-compatible and Anthropic APIs, with tool-call accumulation and a partial-JSON reader.
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): plain text from .docx, .xlsx and .pptx files, with no runtime dependencies and limits on hostile archives.
+- [sovereign-repo-guardrails](https://github.com/ShatteredSovereign/sovereign-repo-guardrails): secret scan, dead exports, dependency audit and code-smell ratchets for a repository.
+- [sovereign-accounting](https://github.com/ShatteredSovereign/sovereign-accounting): local-first double-entry bookkeeping CLI where agents propose, code checks, and only people sign.
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): MCP traffic logging, latency and error reporting per server, and pattern scanning of local MCP server source.

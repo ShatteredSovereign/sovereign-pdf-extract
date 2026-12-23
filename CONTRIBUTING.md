@@ -11,6 +11,10 @@ Working on this repository needs Node.js 22.22.2 or newer on the 22 line, or 24.
 
 `verify` runs typecheck (both packages), lint (zero warnings allowed), tests with coverage thresholds, and the build. All of them must pass before a change is merged. CI runs the same steps, plus `npm run smoke` (a fresh install of the packed tarball) and `npm audit`, on Ubuntu, macOS and Windows with Node 22 and 24. A test that depends on the operating system must say so and skip itself elsewhere, never be deleted.
 
+## CI platforms
+
+Ubuntu and Windows are the required CI platforms: a pull request can merge only when `verify` passes on both, with Node 22 and 24. The macOS jobs run in the same matrix but are optional. GitHub's macOS runners often sit in a queue for a long time, so a pending or slow macOS job does not block a merge. A macOS failure is still looked at and fixed; it is not ignored. If macOS runs keep queueing, they can move to a scheduled run instead of every pull request.
+
 Useful individual commands:
 
 | Command | What it does |

@@ -1,0 +1,26 @@
+# Weekly update proposals, opened as pull requests and checked by CI like any
+# other change. Nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      development-dependencies:
+        dependency-type: development
+    ignore:
+      # TypeScript majors wait until typescript-eslint supports them (8.x
+      # supports TypeScript below 6.1); a TypeScript major is moved by hand.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # @types/node follows the oldest Node this project supports (22), not the
+      # newest Node release; newer types would allow APIs Node 22 lacks.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

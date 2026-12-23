@@ -1,0 +1,21 @@
+# sovereign-pdf-extract
+
+> Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, display-space bounding-box citations, and hostile-PDF child-process sandboxing.
+
+Node.js 22.12 or newer. ESM only. MIT license. Not yet published on npm; install from GitHub (see the README). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, also not yet on npm.
+
+## Docs
+
+- [README](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/README.md): install from source, command line, library API, review contract, benchmarks and known gaps
+- [CHANGELOG](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/CHANGELOG.md): changes per version
+- [Examples](https://github.com/ShatteredSovereign/sovereign-pdf-extract/tree/main/examples): runnable Node.js examples
+- [Conformance fixtures](https://github.com/ShatteredSovereign/sovereign-pdf-extract/tree/main/conformance): versioned JSON test vectors
+- [CONTRIBUTING](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/CONTRIBUTING.md): development setup and checks
+- [Security policy](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/SECURITY.md): private vulnerability reporting
+
+## Key facts
+
+- Tier 1 extracts native PDF text with pdfjs-dist, with scripting, eval and XFA off, optionally in an isolated child process with time and memory limits.
+- Tier 2 is optional offline OCR through a pluggable adapter, run only on pages Tier 1 flags.
+- Tier 3 exports flagged crops for a caller-supplied reader; the library makes no network or model calls.
+- The `review` result matches the contract of sovereign-ooxml-text-extract.
