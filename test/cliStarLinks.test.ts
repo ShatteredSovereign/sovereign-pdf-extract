@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ISSUES_URL,
   processTerminalFacts,
@@ -99,7 +99,7 @@ describe("showStarLinks", () => {
 
 describe("library import", () => {
   it("prints nothing when the library is imported", () => {
-    const r = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(" + JSON.stringify(path.join(root, "dist", "index.js")) + ")"], { encoding: "utf8", cwd: root });
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(" + JSON.stringify(pathToFileURL(path.join(root, "dist", "index.js")).href) + ")"], { encoding: "utf8", cwd: root });
     expect(r.status).toBe(0);
     expect(r.stdout + r.stderr).toBe("");
   });
