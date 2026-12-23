@@ -1,0 +1,43 @@
+{
+  "text": "Quarterly Summary\nNet Revenue: $12,450.00",
+  "truncated": false,
+  "pageLimitReached": false,
+  "skippedPages": [],
+  "pageCount": 1,
+  "pages": [
+    {
+      "page": 1,
+      "width": 612,
+      "height": 792,
+      "rotate": 0,
+      "kind": "empty",
+      "lines": [
+        {
+          "line": 1,
+          "text": "Quarterly Summary",
+          "bbox": [
+            72,
+            56,
+            210.69,
+            72
+          ],
+          "source": "native",
+          "tier": 1
+        },
+        {
+          "line": 2,
+          "text": "Net Revenue: $12,450.00",
+          "bbox": [
+            72,
+            90,
+            208.75,
+            102
+          ],
+          "source": "native",
+          "tier": 1
+        }
+      ],
+      "images": []
+    }
+  ]
+}

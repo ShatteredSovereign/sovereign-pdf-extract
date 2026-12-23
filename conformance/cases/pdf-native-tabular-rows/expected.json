@@ -1,0 +1,55 @@
+{
+  "text": "Account\tAmount\nCash\t1000.00\nRevenue\t2500.00",
+  "truncated": false,
+  "pageLimitReached": false,
+  "skippedPages": [],
+  "pageCount": 1,
+  "pages": [
+    {
+      "page": 1,
+      "width": 612,
+      "height": 792,
+      "rotate": 0,
+      "kind": "empty",
+      "lines": [
+        {
+          "line": 1,
+          "text": "Account\tAmount",
+          "bbox": [
+            72,
+            60,
+            341.35,
+            72
+          ],
+          "source": "native",
+          "tier": 1
+        },
+        {
+          "line": 2,
+          "text": "Cash\t1000.00",
+          "bbox": [
+            72,
+            80,
+            343.37,
+            92
+          ],
+          "source": "native",
+          "tier": 1
+        },
+        {
+          "line": 3,
+          "text": "Revenue\t2500.00",
+          "bbox": [
+            72,
+            100,
+            343.37,
+            112
+          ],
+          "source": "native",
+          "tier": 1
+        }
+      ],
+      "images": []
+    }
+  ]
+}

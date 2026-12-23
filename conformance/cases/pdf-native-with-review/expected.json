@@ -1,0 +1,61 @@
+{
+  "text": "Audit Memo\nAll balances reconciled.",
+  "truncated": false,
+  "pageLimitReached": false,
+  "skippedPages": [],
+  "pageCount": 1,
+  "pages": [
+    {
+      "page": 1,
+      "width": 612,
+      "height": 792,
+      "rotate": 0,
+      "kind": "empty",
+      "lines": [
+        {
+          "line": 1,
+          "text": "Audit Memo",
+          "bbox": [
+            72,
+            60,
+            136.02,
+            72
+          ],
+          "source": "native",
+          "tier": 1
+        },
+        {
+          "line": 2,
+          "text": "All balances reconciled.",
+          "bbox": [
+            72,
+            80,
+            198.05,
+            92
+          ],
+          "source": "native",
+          "tier": 1
+        }
+      ],
+      "images": []
+    }
+  ],
+  "review": {
+    "version": 1,
+    "fidelityScore": 100,
+    "tier": "clean",
+    "flags": [],
+    "omitted": {},
+    "scanIncomplete": false,
+    "stats": {
+      "inputBytes": 658,
+      "textChars": 35,
+      "partsRead": 1,
+      "mediaBytes": 0,
+      "pagesTotal": 1,
+      "pagesRead": 1,
+      "pagesOcrd": 0,
+      "imagesFound": 0
+    }
+  }
+}
