@@ -1,8 +1,12 @@
 # sovereign-pdf-extract
 
+[![CI](https://github.com/ShatteredSovereign/sovereign-pdf-extract/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-pdf-extract/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node.js >= 22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](https://nodejs.org)
+
 Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, display-space bounding-box citations, and hostile-PDF child-process sandboxing.
 
-![Terminal demo: Tier 1 native ledger extraction (clean, fidelityScore 100, 0 OCR calls), Tier 2 offline OCR of a scanned invoice with sockets, DNS and fetch blocked (0 network attempts), and hostile PDFs: an invisible-text shadow attack (invisible_text) and a 180 MiB flate bomb stopped by the memory cap (budget_exceeded, review_required)](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-pdf-extract/main/docs/demo.gif)
+![Terminal demo: Tier 1 native ledger extraction (clean, fidelityScore 100, 0 OCR calls), Tier 2 offline OCR of a scanned invoice with sockets, DNS and fetch blocked (0 network attempts), and hostile PDFs: an invisible-text shadow attack (invisible_text) and a 180 MiB flate bomb stopped by the memory cap (budget_exceeded, review_required), a committed conformance fixture extracted as plain text, the manual check-update command, and the conformance suite passing 8/8 cases](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-pdf-extract/main/docs/demo.gif)
 
 Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract) v0.3.0, sharing the exact same `review` contract (`review.flags`, `review.fidelityScore`, `review.tier`).
 
@@ -82,13 +86,25 @@ try {
 - `flags`: deterministic sort (`high`, `warn`, `info`; then `code`; then location), capped at `maxFlags` (100) with overflow in `omitted`
 - `location`: PDF variant `{ format: "pdf", page?, line?, bbox?, tier?, ocrConfidence?, source? }`
 
-## Measured benchmark & hostile stress-test
+## Benchmarks
 
-See [`docs/benchmark-report.md`](./docs/benchmark-report.md) (reproduce with `npm run benchmark`). The demo above runs the built CLI live on the same synthetic inputs (`npm run demo`; regenerate the GIF with `node scripts/demo.mjs | python3 scripts/render-demo-gif.py docs/demo.gif`, which needs Pillow):
+Scale benchmark, reproduce with `npm run bench` (builds the package, then rewrites [`docs/benchmarks.md`](./docs/benchmarks.md)). It builds seeded synthetic native PDFs in code, each page with a heading, body text and a 4-column financial table, plus a seeded share of pages with invisible text or a scanned image region. Recorded on Linux x64, Node v24.24.0, 8 logical cores:
+
+- **50 pages**: 119 ms, 419 pages/s.
+- **250 pages**: 506 ms, 494 pages/s.
+- **1,000 pages**: 1,958 ms, 511 pages/s (about 2.0 ms/page), peak RSS 521 MiB for the benchmark process.
+- **Deterministic output**: the SHA-256 of the canonical JSON was identical on 3/3 runs at every size.
+- **40-document CLI corpus** (474 pages, isolated child per document): median 933 ms per document including Node startup, 40/40 byte-identical on rerun, 40/40 identical to the in-process library result.
+
+That corpus run found a real bug: the isolated worker could exit before a large result was flushed over IPC, so valid PDFs with layout output above roughly 100 KB came back as `parser_crashed`. It is fixed, with a regression test; before/after numbers are in the report.
+
+Hostile-input and offline OCR stress results, reproduce with `npm run benchmark` ([`docs/benchmark-report.md`](./docs/benchmark-report.md)):
 
 - **Native 20-page financial ledger (Tier 1)**: 182 ms (110.1 pages/s), `clean` (score 100), 20 tables detected, 0 OCR calls.
 - **Scanned 1-page invoice (Tier 2 offline tesseract.js, 200 DPI)**: 1,196 ms (1.20 s/page), verified `eng.traineddata.gz` SHA-256, zero network attempts.
 - **Hostile 180 MB flate bomb (184 KB PDF, isolated child, 128 MiB cap)**: killed cleanly in 480 ms with `budget_exceeded` and `review_required`.
+
+The demo above runs the built CLI live on synthetic inputs and the committed conformance fixtures (`npm run demo`; regenerate the GIF with `node scripts/demo.mjs | python3 scripts/render-demo-gif.py docs/demo.gif`, which needs Pillow).
 
 ## Limits and known gaps (v0.1.0)
 
@@ -105,4 +121,4 @@ Versioned cross-language JSON conformance vectors live in [`conformance/`](confo
 
 ## License
 
-MIT — Copyright (c) 2026 Tyler Tolbert. Uses `pdfjs-dist` (Apache-2.0); optional OCR companion uses `tesseract.js` (Apache-2.0) and `@napi-rs/canvas` (MIT).
+MIT. Copyright (c) 2026 Infinite Systems LLC. See [LICENSE](LICENSE). Uses `pdfjs-dist` (Apache-2.0); optional OCR companion uses `tesseract.js` (Apache-2.0) and `@napi-rs/canvas` (MIT).

@@ -29,7 +29,7 @@ def load_font():
 
 
 TOKEN = re.compile(
-    r"(review_required|review_recommended|\bclean\b|fidelityScore \d+|hidden(?=  )|\d+ network attempts|budget_exceeded|invisible_text|ocr_low_confidence\w*)"
+    r"(\bmatch\b|MISMATCH|\b\d+/\d+ cases match|review_required|review_recommended|\bclean\b|fidelityScore \d+|hidden(?=  )|\d+ network attempts|budget_exceeded|invisible_text|ocr_low_confidence\w*)"
 )
 
 
@@ -38,7 +38,7 @@ def token_colour(part):
         return RED
     if part in ("review_recommended", "hidden") or part.startswith(("invisible_text", "ocr_low_confidence")):
         return AMBER
-    if part == "clean" or part.endswith("network attempts"):
+    if part == "clean" or part == "match" or "cases match" in part or part.endswith("network attempts"):
         return GREEN
     if part.startswith("fidelityScore"):
         return CYAN
@@ -49,7 +49,7 @@ def colour_runs(line):
     """Split a line into (text, colour) runs."""
     if line.startswith("$ "):
         return [("$ ", GREEN), (line[2:], FG)]
-    if line.startswith(("Tier ", "Hostile")):
+    if line.startswith(("Tier ", "Hostile", "Fixture ", "Update ", "Conformance ")):
         return [(line, CYAN)]
     if line.startswith("All inputs"):
         return [(line, DIM)]

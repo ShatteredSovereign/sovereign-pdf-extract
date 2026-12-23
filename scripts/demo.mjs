@@ -14,6 +14,26 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildFlateBombPdf, buildLedgerPdf, buildScannedInvoicePdf, buildShadowAttackPdf } from "./lib/demo-fixtures.mjs";
 
+/** Replay every conformance case in-process and compare canonical JSON with expected.json. */
+function runConformance() {
+  const dir = join(root, "conformance");
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  const rows = [];
+  for (const c of manifest.cases) {
+    const expected = readFileSync(join(dir, c.expected), "utf8").trim();
+    const input = join(dir, c.input);
+    const opts = JSON.stringify(c.options ?? {});
+    const code =
+      "const { extractPdf } = await import(" + JSON.stringify(join(root, "dist", "index.js")) + ");" +
+      "const { readFileSync } = await import('node:fs');" +
+      "const r = await extractPdf(new Uint8Array(readFileSync(" + JSON.stringify(input) + ")), " + opts + ");" +
+      "process.stdout.write(JSON.stringify(r, null, 2));";
+    const out = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    rows.push({ id: c.id, category: c.category, ok: out.status === 0 && out.stdout.trim() === expected });
+  }
+  return { version: manifest.conformanceVersion, rows, passed: rows.filter((r) => r.ok).length };
+}
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cli = join(root, "dist", "feedbackBin.js");
 const nonet = join(root, "test", "nonet.cjs");
@@ -108,6 +128,32 @@ try {
     "  review: " + j4.review.tier + ", fidelityScore " + String(j4.review.fidelityScore) + " (" + flagSummary(j4.review) +
       "), stopped in " + ms(t4.ms) + ", exit " + String(t4.code),
   );
+  // Committed conformance fixture, plain-text output, review summary on stderr
+  console.log("\nFixture  committed conformance case pdf-native-tabular-rows");
+  console.log("$ sovereign-pdf-extract extract conformance/cases/pdf-native-tabular-rows/input.pdf --review");
+  const fx = spawnSync(process.execPath, [cli, "extract", "conformance/cases/pdf-native-tabular-rows/input.pdf", "--review"], { cwd: root, encoding: "utf8" });
+  for (const line of fx.stdout.trimEnd().split("\n")) {
+    console.log("  " + line.split("\t").map((cell, i) => (i === 0 ? pad(cell, 12) : cell)).join(""));
+  }
+  console.log("  " + fx.stderr.trim() + ", exit " + String(fx.status));
+
+  // Manual update check (the only command that contacts the npm registry)
+  console.log("\nUpdate  manual check only, never on startup or in the background");
+  console.log("$ sovereign-pdf-extract check-update");
+  const up = cliRun(["check-update"]);
+  console.log("  " + (up.stdout.trim() || up.stderr.trim()));
+
+  // Conformance suite: every committed case replayed against its expected JSON
+  console.log("\nConformance  replay conformance/manifest.json against expected.json");
+  console.log("$ npx vitest run test/conformance.test.ts");
+  const vt = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", ["vitest", "run", "test/conformance.test.ts"], { cwd: root, encoding: "utf8", shell: process.platform === "win32" });
+  const vtOut = (vt.stdout + vt.stderr).replace(new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g"), "");
+  for (const line of vtOut.split("\n")) {
+    if (/^\s*(Test Files|Tests)\s/.test(line)) console.log("  " + line.trim().replace(/\s+/g, " "));
+  }
+  const conf = runConformance();
+  console.log("  conformance " + conf.version + ": " + String(conf.passed) + "/" + String(conf.rows.length) + " cases match expected.json" + (vt.status === 0 ? "" : " (vitest exit " + String(vt.status) + ")"));
+
   console.log("\nAll inputs are synthetic. Timings are from this run on " + process.platform + ", Node " + process.version + ".");
 } finally {
   rmSync(work, { recursive: true, force: true });

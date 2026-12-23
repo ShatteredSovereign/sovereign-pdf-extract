@@ -51,6 +51,7 @@
     "prepare": "npm run build",
     "smoke": "node scripts/smoke/run.mjs",
     "benchmark": "node scripts/benchmark.mjs",
+    "bench": "npm run build && node scripts/bench.mjs --out docs/benchmarks.md",
     "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
