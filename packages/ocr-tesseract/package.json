@@ -28,7 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@napi-rs/canvas": "^1.2.1",
+    "@napi-rs/canvas": "1.2.1",
     "tesseract.js": "7.0.0"
   },
   "peerDependencies": {
