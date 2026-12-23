@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js >= 22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](https://nodejs.org)
 
-Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, display-space bounding-box citations, and hostile-PDF child-process sandboxing.
+Extract text from PDFs in Node.js, with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and child-process sandboxing for hostile PDFs. Local-first.
 
 ![Terminal demo: Tier 1 native ledger extraction (clean, fidelityScore 100, 0 OCR calls), Tier 2 offline OCR of a scanned invoice with sockets, DNS and fetch blocked (0 network attempts), and hostile PDFs: an invisible-text shadow attack (invisible_text) and a 180 MiB flate bomb stopped by the memory cap (budget_exceeded, review_required), a committed conformance fixture extracted as plain text, the manual check-update command, and the conformance suite passing 8/8 cases](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-pdf-extract/main/docs/demo.gif)
 

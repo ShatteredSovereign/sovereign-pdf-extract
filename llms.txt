@@ -1,8 +1,52 @@
 # sovereign-pdf-extract
 
-> Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, display-space bounding-box citations, and hostile-PDF child-process sandboxing.
+> Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Local-first.
 
 Node.js 22.12 or newer. ESM only. MIT license. Not yet published on npm; install from GitHub (see the README). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, also not yet on npm.
+
+## When to use
+
+- You need text from PDFs in Node.js, locally, with the page and bounding box each line came from, for citations or review.
+- You want to know when extracted text should not be trusted: deterministic review flags and a fidelity score mark scanned pages, invisible text, uncertain tables and similar cases.
+- You process PDFs you do not trust and want parsing in an isolated child process with time and memory limits (the default in the CLI).
+- You have scanned pages and want optional offline OCR through the companion adapter, with no network calls.
+
+## When not to use
+
+- The file is a .docx, .xlsx or .pptx: use [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract), which shares the same `review` contract.
+- You need browser or edge runtimes, image extraction or page rendering: see the README comparison with pdf-parse and unpdf.
+- You need HEIC images: not supported in v0.1 (PNG, JPEG and TIFF are).
+
+## Install and minimal example
+
+Not on npm yet. From a checkout:
+
+```sh
+git clone https://github.com/ShatteredSovereign/sovereign-pdf-extract.git
+cd sovereign-pdf-extract && npm ci
+node dist/feedbackBin.js extract statement.pdf --json --layout --review
+```
+
+```ts
+import { readFile } from "node:fs/promises";
+import { extractPdf } from "sovereign-pdf-extract";
+
+const result = await extractPdf(new Uint8Array(await readFile("statement.pdf")), { review: true, layout: true });
+```
+
+## Supported formats and limits
+
+- Tier 1 extracts native PDF text with pdfjs-dist (the one runtime dependency), with scripting, eval and XFA off, optionally in an isolated child process with time and memory limits.
+- Tier 2 is optional offline OCR through a pluggable adapter, run only on pages Tier 1 flags.
+- Tier 3 exports flagged crops for a caller-supplied reader; the library makes no network or model calls.
+- The `review` result matches the contract of sovereign-ooxml-text-extract.
+- Digital signatures and XFA forms are detected and flagged, not verified or rendered.
+- Output: text, or JSON (add `--layout` for page layout and line bounding boxes).
+
+## CLI flags and exit codes
+
+- `extract <file>` options: `--json`, `--layout`, `--review`, `--fail-on-review[=LEVEL]`, `--ocr tesseract|<module>`, `--ocr-dpi <N>`, `--export-escalations <dir>`, `--pages <spec>`, `--password-stdin`, `--max-pages <N>`, `--timeout-ms <N>`, `--memory-mb <N>`, `--no-isolate`.
+- Exit codes: 0 done, 1 unreadable or budget exceeded, 2 usage error, 3 `--fail-on-review` threshold met.
 
 ## Docs
 
@@ -13,9 +57,10 @@ Node.js 22.12 or newer. ESM only. MIT license. Not yet published on npm; install
 - [CONTRIBUTING](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/CONTRIBUTING.md): development setup and checks
 - [Security policy](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/SECURITY.md): private vulnerability reporting
 
-## Key facts
+## Sibling packages
 
-- Tier 1 extracts native PDF text with pdfjs-dist, with scripting, eval and XFA off, optionally in an isolated child process with time and memory limits.
-- Tier 2 is optional offline OCR through a pluggable adapter, run only on pages Tier 1 flags.
-- Tier 3 exports flagged crops for a caller-supplied reader; the library makes no network or model calls.
-- The `review` result matches the contract of sovereign-ooxml-text-extract.
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): MCP traffic inspector for VS Code and Grok Build, and a read-only scan of MCP configs and local server source.
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): SSE stream parsers for OpenAI-compatible and Anthropic APIs, with tool-call accumulation and a partial-JSON reader.
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): plain text from .docx, .xlsx and .pptx files, with no runtime dependencies and limits on hostile archives.
+- [sovereign-repo-guardrails](https://github.com/ShatteredSovereign/sovereign-repo-guardrails): secret scan, unused exports, dependency audit and code-smell ratchets for a repository.
+- [sovereign-accounting](https://github.com/ShatteredSovereign/sovereign-accounting): local-first double-entry bookkeeping CLI where agents propose, code checks, and only people sign.

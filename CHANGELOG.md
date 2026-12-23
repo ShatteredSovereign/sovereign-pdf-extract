@@ -35,6 +35,9 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 - `check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and every other command stays offline. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.
 
 ### Changed
+- Package description leads with `Extract text from PDFs in Node.js` and presents offline OCR as optional. Keywords drop `accounting` (one use case, not a capability) and add `pdf-extraction`, `nodejs`, `typescript`, `cli`, `bounding-box` and `citations`.
+- README: the opening sentence replaces the internal terms with the task wording.
+- `llms.txt`: adds When to use, When not to use (including a pointer to sovereign-ooxml-text-extract for .docx, .xlsx and .pptx), install from source with a minimal example, CLI flags and exit codes, and sibling packages.
 
 - README: the Install section no longer shows `npm install sovereign-pdf-extract` and `npm install sovereign-pdf-extract-ocr-tesseract`, which fail because neither package is on npm yet. It gives clone, build and pack instructions instead.
 - Tests: the coverage thresholds are raised from 85% for everything to 95% statements, 95% lines, 95% functions and 88% branches, close to the measured 96.8%, 98.0%, 97.0% and 91.6%.

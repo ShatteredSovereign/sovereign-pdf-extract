@@ -1,7 +1,7 @@
 {
   "name": "sovereign-pdf-extract",
   "version": "0.1.0",
-  "description": "Local-first three-tier PDF and offline OCR text extractor with deterministic review flags, bounding-box citations, and hostile-PDF sandboxing.",
+  "description": "Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Local-first.",
   "license": "MIT",
   "author": "Tyler Tolbert",
   "type": "module",
@@ -39,7 +39,12 @@
     "local-first",
     "review-flags",
     "rag",
-    "accounting"
+    "pdf-extraction",
+    "nodejs",
+    "typescript",
+    "cli",
+    "bounding-box",
+    "citations"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && npm run build -w packages/ocr-tesseract",
