@@ -391,10 +391,24 @@ function pathVariants(dir: string): string[] {
   return [...new Set([dir, forward, back, back.replace(/\\/g, "\\\\")])];
 }
 
+/**
+ * `value` without its trailing `/` and `\` characters. A plain scan from the end, so the time is
+ * linear in the length even when the input is a long run of separators (a `/[\\/]+$/` replace is not).
+ */
+function trimTrailingSeparators(value: string): string {
+  let end = value.length;
+  while (end > 0) {
+    const code = value.charCodeAt(end - 1);
+    if (code !== 0x2f && code !== 0x5c) break;
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 /** Replace the user's own home directory, however its slashes are written, with ~. */
 function replaceHome(text: string, homeDir: string): string {
   if (homeDir.length < 3 || /^[\\/]+$/.test(homeDir)) return text;
-  const trimmed = homeDir.replace(/[\\/]+$/, "");
+  const trimmed = trimTrailingSeparators(homeDir);
   const alternatives = pathVariants(trimmed).map(escapeRegExp).join("|");
   return text.replace(new RegExp("(?:" + alternatives + ")(?![A-Za-z0-9_-])", "gi"), "~");
 }

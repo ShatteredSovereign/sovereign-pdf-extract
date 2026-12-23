@@ -122,12 +122,28 @@ export function isAmountToken(token: string): boolean {
   return AMOUNT_TOKEN_RE.test(trimmed);
 }
 
+function isPunctuation(code: number): boolean {
+  return code === 0x2c || code === 0x3b || code === 0x3a;
+}
+
+/**
+ * `part` without leading and trailing `,`, `;` and `:`. A scan from each end, so the time is linear
+ * in the length even for a long run of punctuation (a `/^[,;:]+|[,;:]+$/g` replace is not).
+ */
+function trimPunctuation(part: string): string {
+  let start = 0;
+  let end = part.length;
+  while (start < end && isPunctuation(part.charCodeAt(start))) start += 1;
+  while (end > start && isPunctuation(part.charCodeAt(end - 1))) end -= 1;
+  return part.slice(start, end);
+}
+
 /** Extract all amount tokens from a line of text. */
 export function extractAmountTokens(text: string): string[] {
   const parts = text.split(/[\s\t]+/);
   const out: string[] = [];
   for (const part of parts) {
-    const cleaned = part.replace(/^[,;:]+|[,;:]+$/g, "");
+    const cleaned = trimPunctuation(part);
     if (isAmountToken(cleaned)) {
       out.push(cleaned);
     }

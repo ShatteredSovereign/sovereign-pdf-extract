@@ -9,6 +9,7 @@ import { parseExtractArgs } from "./cliArgs.js";
 import type { FailOnReviewThreshold, ParsedExtractArgs } from "./cliArgs.js";
 import { exportEscalationsToDir } from "./escalation.js";
 import { extractPdf } from "./extract.js";
+import { officeHintLine } from "./crossHint.js";
 import type { PdfReviewReport } from "./reviewTypes.js";
 import type { OcrAdapter, PdfExtraction, PdfExtractOptions, PdfLimits } from "./types.js";
 
@@ -240,6 +241,8 @@ export async function runExtract(
       await exportEscalationsToDir(parsed.exportEscalations, result.escalations);
     }
     emitCliOutput(result, parsed, io);
+    const hint = officeHintLine(sanitizeTerminalText(parsed.filePath), result.emptyReason);
+    if (hint !== undefined) io.err(hint);
     return computeExitCode(result, parsed);
   } finally {
     if (adapter?.dispose !== undefined) await adapter.dispose().catch(() => undefined);
