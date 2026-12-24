@@ -31,7 +31,6 @@ export {
   FLAG_CATALOG,
   REVIEW_PENALTIES,
   UNREADABLE_SUMMARY,
-  type ResolvedReviewLimits,
 };
 
 function clampLimit(value: number | undefined, fallback: number): number {

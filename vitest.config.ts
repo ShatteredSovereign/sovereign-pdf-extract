@@ -6,6 +6,7 @@ export default defineConfig({
     testTimeout: 30_000,
     coverage: {
       provider: "v8",
+      reporter: ["text", "json", "json-summary", "html"],
       include: ["src/**/*.ts", "packages/ocr-tesseract/src/**/*.ts"],
       exclude: ["src/index.ts", "src/feedbackBin.ts", "src/sandboxWorker.ts"],
       thresholds: { lines: 95, functions: 95, branches: 88, statements: 95 },

@@ -2,6 +2,14 @@
 
 All notable changes to `sovereign-pdf-extract` are documented here.
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- Zero-telemetry update UX:
+  - Offline build-age hint (`TOOL_RELEASE_DATE = "2026-12-24"`): emits one neutral stderr line pointing to `check-update` on interactive TTYs once a build is more than 90 days old; silent in CI, non-TTY pipes, `--json`, `--format=json`, `--quiet`, or with `NO_UPDATE_NOTIFIER`, with zero network calls, background watchers, or state files.
+  - Explicit opt-in `update` and `check-update --apply` commands (with `--dry-run` and `--json`): detects global npm/pnpm/yarn/bun installs and upgrades via direct argument list (no shell), while leaving local `node_modules`, `npx` caches, and source checkouts untouched and printing the exact upgrade command instead.
+
 ## [Unreleased]
 
 ### Changed

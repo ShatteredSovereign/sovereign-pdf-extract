@@ -185,6 +185,12 @@ Versioned cross-language JSON conformance vectors live in [`conformance/`](confo
 
 MIT. Copyright (c) 2026 Infinite Systems LLC. See [LICENSE](LICENSE). Uses `pdfjs-dist` (Apache-2.0); optional OCR companion uses `tesseract.js` (Apache-2.0) and `@napi-rs/canvas` (MIT).
 
+### Updating (zero telemetry)
+
+- **Manual check**: `check-update [--json]` queries the npm registry once when you run it. Nothing checks in the background or at startup.
+- **Explicit opt-in upgrade**: `update [--dry-run] [--json]` or `check-update --apply [--dry-run] [--json]` detects global npm/pnpm/yarn/bun installs and upgrades via direct argument list (no shell). Local `node_modules`, `npx` caches, and source checkouts are never modified; the exact upgrade command is printed instead.
+- **Offline build-age hint**: when a build is more than 90 days past its release date, interactive terminals receive one neutral stderr line suggesting `check-update`. Zero network calls, zero state files, and strictly suppressed in CI, non-TTY pipes, `--json`, `--format=json`, `--quiet`, or when `NO_UPDATE_NOTIFIER=1` is set.
+
 ## More from Tyler
 
 Other open-source projects by [Tyler Tolbert](https://github.com/ShatteredSovereign):

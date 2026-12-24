@@ -17,7 +17,6 @@ import type { PageClassification } from "./pageClassifier.js";
 import type { inspectPageAnnotations, inspectPdfDocument } from "./pdfLoader.js";
 import type { ReviewCollector } from "./reviewCatalog.js";
 import type { BBox, PdfReviewStats } from "./reviewTypes.js";
-export type { BBox };
 import type { PdfExtraction, PdfExtractOptions, PdfPage } from "./types.js";
 
 export const DEFAULT_PDF_LIMITS = {

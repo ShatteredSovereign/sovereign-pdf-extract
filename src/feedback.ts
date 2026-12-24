@@ -16,7 +16,6 @@ import { cutAtCodePoint, redactText } from "./feedbackRedact.js";
 import type { RedactOptions } from "./feedbackRedact.js";
 
 export { redactText };
-export type { RedactOptions };
 
 /** What the report is about. */
 export type FeedbackKind = "bug" | "feature";
