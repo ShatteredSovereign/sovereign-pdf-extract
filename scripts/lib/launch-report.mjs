@@ -99,7 +99,7 @@ function scaleSection(r) {
 function hostileFindings(r) {
   const L = [];
   const find = (n) => r.hostile.find((h) => h.name === n);
-  const bx = find("broken startxref pointer");
+  const bx = find("broken startxref and xref offset");
   const jk = find("1 KiB junk before %PDF header");
   const nd = find("/Contents nested 200 arrays deep");
   L.push("", "Findings from this section:", "");

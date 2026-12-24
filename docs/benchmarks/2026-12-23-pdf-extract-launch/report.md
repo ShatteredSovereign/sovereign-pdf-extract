@@ -6,6 +6,8 @@ Reproduce from a clean checkout:
 
 `npm run bench:launch` builds the package and rewrites this report and `results.json` in this folder. Every input is a synthetic PDF built in code from a fixed seed (or a committed test fixture), so the inputs and their SHA-256 values are the same on every machine. Timings and memory depend on the machine. No real documents are used.
 
+The before and after comparison for rotated pages (section 2) needs a second build of the code before the fix: `node scripts/launch-benchmark.mjs --out-dir <folder> --baseline <path to that build's dist/index.js>`. Without `--baseline`, section 2 is left out and the rest of the report is unchanged.
+
 The earlier scale benchmark ([docs/benchmarks.md](../../benchmarks.md)) and the hostile flate-bomb and OCR stress run ([docs/benchmark-report.md](../../benchmark-report.md)) are still in the repo and reproducible with `npm run bench` and `npm run benchmark`.
 
 ## Environment
@@ -16,13 +18,12 @@ The earlier scale benchmark ([docs/benchmarks.md](../../benchmarks.md)) and the 
 - Node: v24.24.0
 - Hostile, mutation and determinism cases run the built CLI (`extract --json --layout --review`), which parses in an isolated child process by default. Accuracy and scale use the library in process with `review: true, layout: true`.
 
-
 ## Summary
 
 - Accuracy: 10 of 11 synthetic documents matched the lines they were drawn with, line for line and in order (331 of 371 lines in the right position). The miss is the three-column page, described below.
 - Rotated pages: the baseline build (main before this change) placed 0 of 42 lines correctly on the rotated and sideways fixtures; this build placed 42 of 42.
 - Scale: 1000 pages in 1,982 ms (505 pages/s), peak RSS 427 MiB in a fresh child process.
-- Hostile and malformed inputs: 19 cases, 0 hangs or crashes (no JSON result).
+- Hostile and malformed inputs: 19 cases, 0 hangs or crashes (runs with no JSON result).
 - Mutation fuzz: 2000 seeded mutations of valid PDFs, 0 stack traces on stderr, 0 timeouts, 0 runs without JSON output.
 - Determinism: 11 of 11 accuracy fixtures gave byte-identical CLI JSON on a second run.
 
@@ -50,12 +51,10 @@ Three-column page: the output has 40 lines for 60 drawn lines, and 20 drawn line
 
 The accuracy run showed that pages turned by `/Rotate` came back in the wrong reading order. On `/Rotate 90` and `/Rotate 270`, every line of the page was merged into a single line. On `/Rotate 180`, lines came back bottom to top, and the runs on each line were reversed. Sideways text drawn with a rotated text matrix was glued into one line. None of this raised an error; `/Rotate` pages were only flagged `page_rotated`.
 
-
 The cause was line grouping in `src/layout.ts`. It grouped text runs by their vertical center on the displayed page and sorted runs left to right. When the page is turned, a line of text runs vertically on the display (or right to left for 180), so separate lines shared a vertical center and were joined.
 
 
 The fix classifies each run by the direction its baseline advances on the displayed page and groups and orders lines along that direction. Unrotated horizontal text takes the same path as before. `test/rotatedTextOrder.test.ts` covers `/Rotate` 0, 90, 180 and 270, runs on one line, turned tables and sideways text.
-
 
 | Fixture | Lines | Baseline build: in order | This build: in order | Baseline output lines | This build output lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -94,34 +93,39 @@ Sampled peak RSS is this process's resident memory sampled every 10 ms, includin
 
 Each case runs the CLI with a hard 30 second timeout. "Outcome" is what the JSON result reported.
 
-| Case | Input | Expected | Time ms | Exit | Outcome | Cross-hint on stderr |
+| Case | Input bytes | Checked for | Time ms | Exit | Outcome | Cross-hint on stderr |
 | --- | ---: | --- | ---: | ---: | --- | --- |
-| valid one-line PDF (control) | 0.6 KiB | text extracted | 839 | 0 | tier clean; 1 pages returned | no |
-| empty file | 0.0 KiB | clean error | 767 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
-| plain text named .pdf | 0.0 KiB | clean error | 775 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
-| truncated PDF (first 60% of bytes) | 0.4 KiB | clean error or partial text | 821 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
-| header only (%PDF-1.4) | 0.0 KiB | clean error | 800 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
-| broken startxref and xref offset | 0.6 KiB | text recovered | 824 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable, page_skipped; 0 pages returned | no |
-| 1 KiB junk before %PDF header | 1.6 KiB | text recovered | 724 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
-| 64 KiB junk before %PDF header | 64.6 KiB | clean error or text recovered | 756 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
-| incremental update after %%EOF | 0.6 KiB | text extracted | 825 | 0 | tier clean; flags incremental_updates; 1 pages returned | no |
-| circular page tree | 0.3 KiB | clean error, no hang | 804 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable, page_skipped; 0 pages returned | no |
-| /Contents nested 200 arrays deep | 1.0 KiB | no crash | 817 | 0 | emptyReason no-text; tier clean; 1 pages returned | no |
-| 20,000 empty pages | 2,029.4 KiB | page limit or completes | 7,279 | 0 | tier review_required; flags low_text_for_size, page_limit_reached; 5000 pages returned | no |
-| user-password encrypted PDF | 1.0 KiB | reported encrypted | 858 | 1 | emptyReason encrypted; tier review_required; flags input_unreadable; 0 pages returned | no |
-| owner-password (permissions only) PDF | 1.0 KiB | text extracted, flagged | 828 | 0 | tier clean; flags encrypted_permissions_only, page_rotated; 1 pages returned | no |
-| flate bomb, 180 MiB inflated, 128 MiB cap | 179.7 KiB | stopped by memory cap | 689 | 1 | emptyReason invalid-pdf; tier review_required; flags budget_exceeded; 0 pages returned | no |
-| real .docx named .docx | 36.0 KiB | not a PDF, hint on stderr | 762 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | yes |
-| real .xlsx named .xlsx | 9.3 KiB | not a PDF, hint on stderr | 757 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | yes |
-| real .pptx named .pptx | 33.9 KiB | not a PDF, hint on stderr | 757 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | yes |
-| real .docx renamed to .pdf | 36.0 KiB | not a PDF | 752 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| valid one-line PDF (control) | 615 | text extracted | 839 | 0 | tier clean; 1 pages returned | no |
+| empty file | 0 | clean error | 767 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| plain text named .pdf | 26 | clean error | 775 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| truncated PDF (first 60% of bytes) | 369 | clean error or partial text | 821 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| header only (%PDF-1.4) | 9 | clean error | 800 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| broken startxref and xref offset | 611 | text recovered | 824 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable, page_skipped; 0 pages returned | no |
+| 1 KiB junk before %PDF header | 1629 | text recovered | 724 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| 64 KiB junk before %PDF header | 66141 | clean error or text recovered | 756 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
+| incremental update after %%EOF | 644 | text extracted | 825 | 0 | tier clean; flags incremental_updates; 1 pages returned | no |
+| circular page tree | 329 | clean error, no hang | 804 | 1 | emptyReason invalid-pdf; tier review_required; flags input_unreadable, page_skipped; 0 pages returned | no |
+| /Contents nested 200 arrays deep | 998 | no crash | 817 | 0 | emptyReason no-text; tier clean; 1 pages returned | no |
+| 20,000 empty pages | 2078080 | page limit or completes | 7,279 | 0 | tier review_required; flags low_text_for_size, page_limit_reached; 5000 pages returned | no |
+| user-password encrypted PDF | 1065 | reported encrypted | 858 | 1 | emptyReason encrypted; tier review_required; flags input_unreadable; 0 pages returned | no |
+| owner-password (permissions only) PDF | 1065 | text extracted, flagged | 828 | 0 | tier clean; flags encrypted_permissions_only, page_rotated; 1 pages returned | no |
+| flate bomb, 180 MiB inflated, 128 MiB cap | 184037 | stopped by memory cap | 689 | 1 | emptyReason invalid-pdf; tier review_required; flags budget_exceeded; 0 pages returned | no |
+| real .docx named .docx | 36822 | not a PDF, hint on stderr | 762 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | yes |
+| real .xlsx named .xlsx | 9511 | not a PDF, hint on stderr | 757 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | yes |
+| real .pptx named .pptx | 34759 | not a PDF, hint on stderr | 757 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | yes |
+| real .docx renamed to .pdf | 36822 | not a PDF | 752 | 1 | emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned | no |
 
 The Office cross-hint (pointing to `sovereign-ooxml-text-extract`) appears on standard error only, and only when the input is not a PDF and is named `.docx`, `.xlsx` or `.pptx`. It never appears on standard output: 0 of 19 cases had it on standard output. A `.docx` renamed to `.pdf` gets no hint, because the name does not say it is an Office file.
+
+Findings from this section:
+
+- A wrong `startxref` pointer is rejected as `invalid-pdf` (exit 1). Poppler's `pdftotext` rebuilds the cross-reference table and reads the text of the same file. Files with a damaged cross-reference table are reported as unreadable rather than repaired.
+- A valid PDF with junk bytes in front of the `%PDF` header is rejected as `not-a-pdf` (exit 1), with 1 KiB and with 64 KiB of junk. `pdftotext` reads the text of the 1 KiB case.
+- A page whose `/Contents` is an array nested 5 or more arrays deep returns no text, with `emptyReason` `no-text`. `pdftotext` also returns no text for the depth 5 file (it reports "Weird page contents"). The result does not say the content could not be read.
 
 ## 5. Mutation fuzz
 
 2000 mutations of the accuracy fixtures and the committed user-password encrypted fixture, from seed `0xf022`. Each mutation is one of: 1 to 8 random byte flips, truncation at a random offset, 1 to 64 random bytes inserted, or 1 to 32 bytes deleted.
-
 
 | Measure | Count |
 | --- | ---: |
@@ -171,6 +175,7 @@ low-resolution scan (half size) output: `INVOICE 2026-4`, `SUBTOTAL $1,200.00`, 
 - All inputs are synthetic and rendered with standard fonts. Real PDFs from scanners, office suites and print drivers are messier: unusual encodings, custom fonts, overlapping text and odd layouts.
 - Timings are from one machine and one run of the suite.
 - Three-column pages mix the middle and right columns, and rotated pages with columns or tables are not read in column order (see sections 1 and 2).
+- Damaged cross-reference tables and junk before the header are rejected, not repaired (section 4).
 - Mutation fuzzing checks for crashes, hangs and malformed output. It does not check that the text of a damaged file is correct.
 
 Report folder: `docs/benchmarks/2026-12-23-pdf-extract-launch`.
