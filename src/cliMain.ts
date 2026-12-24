@@ -5,8 +5,8 @@
  */
 
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./cliStarLinks.js";
-import { runCheckUpdate } from "./checkUpdate.js";
-import type { CheckUpdateOptions } from "./checkUpdate.js";
+import { handleUpdateCommand } from "./updateCommand.js";
+import type { UpdateCommandOptions } from "./updateCommand.js";
 import { runExtract } from "./extractCli.js";
 import type { ExtractIo } from "./extractCli.js";
 import { feedbackMain } from "./feedbackSystem.js";
@@ -28,7 +28,8 @@ export function mainUsage(pkg: CliPackage): string {
     "Usage:\n" +
     "  " + run + " extract <file> [--json]    Extract text and review flags (run with --help for options).\n" +
     "  " + run + " feedback                   Report a bug or request a feature (run with --help for options).\n" +
-    "  " + run + " check-update [--json]       Ask npm once whether a newer version is published (manual only).\n" +
+    "  " + run + " check-update [--apply] [--dry-run] [--json]  Check npm once (manual only).\n" +
+    "  " + run + " update [--dry-run] [--json]  Upgrade a global install (or print the exact command).\n" +
     "  " + run + " --version                  Show the version.\n" +
     "In code, see the README.\n"
   );
@@ -62,7 +63,7 @@ function showHelpOrUnknown(
 /** Optional runtime overrides for {@link cliMain}. */
 export interface CliMainEnv {
   readonly proc: FeedbackProcess;
-  readonly update?: CheckUpdateOptions;
+  readonly update?: UpdateCommandOptions;
   readonly terminal?: (argv: readonly string[]) => TerminalFacts;
 }
 
@@ -89,7 +90,7 @@ export async function cliMain(
   const [command, ...rest] = argv;
   const run = "npx " + pkg.name;
   if (command === "feedback") return feedbackMain(rest, pkg, run, proc);
-  if (command === "check-update") return runCheckUpdate(rest, pkg, io, { ...update, command: run });
+  if (command === "check-update" || command === "update") return handleUpdateCommand(command, rest, { pkg, io, options: { ...update, command: run } });
   if (command === "extract") return runExtract(rest, io, pkg.version, run);
   if (command === "--version" || command === "-v") {
     io.out(pkg.version + "\n");

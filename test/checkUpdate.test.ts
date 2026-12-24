@@ -403,7 +403,7 @@ describe("cliMain dispatch", () => {
   it("lists check-update in the top-level help", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
     const result = await main(["--help"], fetcher);
-    expect(result.out).toContain("check-update [--json]");
+    expect(result.out).toContain("check-update [--apply] [--dry-run] [--json]");
     expect(calls).toHaveLength(0);
   });
 

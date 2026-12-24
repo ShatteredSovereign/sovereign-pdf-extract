@@ -19,7 +19,7 @@ import {
 import type { BBox } from "./reviewTypes.js";
 import type { PdfLine, PdfTable } from "./types.js";
 
-export type { DisplayRun, Matrix6, TextFlow };
+export type { Matrix6 };
 
 /** Result of building page lines, column order and conservative tables. */
 export interface PageLayoutResult {

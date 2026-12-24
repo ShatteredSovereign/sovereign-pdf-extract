@@ -1,6 +1,6 @@
 {
   "name": "sovereign-pdf-extract",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Local-first.",
   "license": "MIT",
   "author": "Tyler Tolbert",

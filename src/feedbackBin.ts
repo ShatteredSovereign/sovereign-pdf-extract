@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Standalone feedback CLI entrypoint.
+ * Standalone CLI entrypoint for sovereign-pdf-extract.
  *
  * @packageDocumentation
  */
 import { readFileSync } from "node:fs";
 import { cliMain } from "./cliMain.js";
 import { realProcess } from "./feedbackSystem.js";
+import { buildAgeHintLine, TOOL_RELEASE_DATE } from "./updateNotice.js";
 
 interface PackageMeta {
   readonly name: string;
@@ -29,4 +30,24 @@ function createProcessIo(): { out: (text: string) => void; err: (text: string) =
   };
 }
 
-process.exitCode = await cliMain(process.argv.slice(2), readPackageMeta(), createProcessIo(), realProcess());
+const argv = process.argv.slice(2);
+const pkg = readPackageMeta();
+process.exitCode = await cliMain(argv, pkg, createProcessIo(), {
+  proc: realProcess(),
+  update: {
+    ...(process.argv[1] !== undefined ? { scriptPath: process.argv[1] } : {}),
+    env: process.env,
+  },
+});
+
+// Offline build-age hint: stderr only, interactive terminals only, zero network calls.
+const ageHint = buildAgeHintLine({
+  toolName: pkg.name,
+  version: pkg.version,
+  releaseDate: TOOL_RELEASE_DATE,
+  now: new Date(),
+  isStderrTty: process.stderr.isTTY,
+  argv,
+  env: process.env,
+});
+if (ageHint !== null) process.stderr.write(ageHint + "\n");
