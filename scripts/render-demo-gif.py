@@ -49,7 +49,7 @@ def colour_runs(line):
     """Split a line into (text, colour) runs."""
     if line.startswith("$ "):
         return [("$ ", GREEN), (line[2:], FG)]
-    if line.startswith(("Tier ", "Hostile", "Fixture ", "Update ", "Conformance ")):
+    if line.startswith(("Tier ", "Hostile", "Fixture ", "Rotated", "Benchmark", "Update ", "Conformance ")):
         return [(line, CYAN)]
     if line.startswith("All inputs"):
         return [(line, DIM)]

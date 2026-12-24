@@ -18,7 +18,14 @@ Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereig
 
 ## Install
 
-Neither package is on npm yet, so `npm install sovereign-pdf-extract` does not work today. Until they are published, build from source:
+`sovereign-pdf-extract` is on npm (0.1.1). The optional offline OCR companion `sovereign-pdf-extract-ocr-tesseract` is not on npm; install it from the tarball attached to the [v0.1.0 GitHub Release](https://github.com/ShatteredSovereign/sovereign-pdf-extract/releases/tag/v0.1.0).
+
+```bash
+npm install sovereign-pdf-extract
+npx sovereign-pdf-extract extract statement.pdf --json --layout --review
+```
+
+To build from source instead:
 
 ```bash
 git clone https://github.com/ShatteredSovereign/sovereign-pdf-extract.git
@@ -27,16 +34,16 @@ npm ci          # also builds dist/ for both packages
 npm run verify  # optional: typecheck, lint, tests with coverage, build
 ```
 
-To use the library from another project, pack it and install the tarball there:
+To install the OCR companion, or the library from a checkout, pack it and install the tarball:
 
 ```bash
-npm pack                                          # sovereign-pdf-extract-0.1.0.tgz
+npm pack                                          # sovereign-pdf-extract-0.1.1.tgz
 npm pack -w packages/ocr-tesseract                # optional offline Tier 2 OCR companion
 # in your project:
-npm install /path/to/sovereign-pdf-extract-0.1.0.tgz
+npm install /path/to/sovereign-pdf-extract-0.1.1.tgz
 ```
 
-Inside the checkout, run the command line as `node dist/feedbackBin.js <command>`. The `npx sovereign-pdf-extract ...` commands below show the published form; until the package is on npm, use `node dist/feedbackBin.js` in their place.
+Inside a checkout, run the command line as `node dist/feedbackBin.js <command>`.
 
 Requires Node.js >= 22.12.0. ESM only: the package ships no CommonJS build. On Node 22.12 and newer, CommonJS code can still load it with `require()`, because those Node versions can `require()` an ES module that has no top-level `await`.
 
@@ -60,7 +67,7 @@ npx sovereign-pdf-extract check-update          # human-readable
 npx sovereign-pdf-extract check-update --json   # machine-readable
 ```
 
-This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-pdf-extract/latest`, gives up after 5 seconds, and installs nothing. No command checks for updates on startup or in the background, every other command stays offline, and nothing is sent beyond the package name in the URL. This package is not on npm yet, so the command currently reports that no published version was found.
+This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-pdf-extract/latest`, gives up after 5 seconds, and installs nothing. No command checks for updates on startup or in the background, every other command stays offline, and nothing is sent beyond the package name in the URL.
 
 | Result | Output | Exit code |
 | --- | --- | --- |
@@ -104,6 +111,8 @@ try {
 
 ## Benchmarks
 
+Launch benchmark and stress suite: [`docs/benchmarks/2026-12-23-pdf-extract-launch/report.md`](./docs/benchmarks/2026-12-23-pdf-extract-launch/report.md), reproduced with `npm run bench:launch`. It checks extracted lines against the lines each synthetic PDF was drawn with, covers rotated pages, hostile, malformed and encrypted inputs, 2,000 seeded mutations, offline OCR on clean, skewed and low-resolution scans, throughput, memory and determinism. It found that pages turned by `/Rotate` 90, 180 or 270 came back in the wrong reading order; that is fixed, with before and after numbers in the report.
+
 Scale benchmark, reproduce with `npm run bench` (builds the package, then rewrites [`docs/benchmarks.md`](./docs/benchmarks.md)). It builds seeded synthetic native PDFs in code, each page with a heading, body text and a 4-column financial table, plus a seeded share of pages with invisible text or a scanned image region. Recorded on Linux x64, Node v24.24.0, 8 logical cores:
 
 - **50 pages**: 119 ms, 419 pages/s.
@@ -122,7 +131,11 @@ Hostile-input and offline OCR stress results, reproduce with `npm run benchmark`
 
 The demo above runs the built CLI live on synthetic inputs and the committed conformance fixtures (`npm run demo`; regenerate the GIF with `node scripts/demo.mjs | python3 scripts/render-demo-gif.py docs/demo.gif`, which needs Pillow).
 
-## Limits and known gaps (v0.1.0)
+## Limits and known gaps (v0.1.1)
+
+- **Rotated pages with columns or tables**: single-column pages turned by `/Rotate` 90, 180 or 270 are read in order (fixed after the launch benchmark). Column detection works in displayed coordinates, so on a turned page a two-column layout is read row by row across both columns (`/Rotate` 90 and 270), or with the right column first (`/Rotate` 180). These pages are flagged `page_rotated`.
+- **Three or more columns**: column detection finds one gutter near the middle of the page, so on a three-column page the middle and right columns are read as one line each, joined by a tab. The page is flagged `multi_column_layout`.
+- **Damaged files**: a PDF with a wrong `startxref` pointer, or with junk bytes before the `%PDF` header, is reported as unreadable rather than repaired.
 
 - **Runtime dependency**: Unlike `sovereign-ooxml-text-extract` (zero runtime deps), Tier 1 depends on `pdfjs-dist` (pinned `6.5.438`, Apache-2.0) because a hand-written PDF parser is a large security surface.
 - **Table heuristics**: v0.1 table detection is conservative (requires >= 3 consecutive lines with >= 2 aligned amount tokens). Complex merged-header tables may emit `table_structure_uncertain`.
@@ -134,7 +147,7 @@ The demo above runs the built CLI live on synthetic inputs and the committed con
 ## Report a bug or request a feature
 
 ```sh
-node dist/feedbackBin.js feedback    # inside a source checkout; npx sovereign-pdf-extract feedback once published
+npx sovereign-pdf-extract feedback    # inside a source checkout: node dist/feedbackBin.js feedback
 ```
 
 It asks what went wrong (or what you would like), drafts the issue with your package, Node.js and operating system versions, and opens a pre-filled GitHub issue. You read it, edit it and submit it from your own GitHub account. The tool sends nothing itself: no telemetry, no server and no token.
@@ -160,7 +173,7 @@ Checked on 2026-12-23 against each project's README and npm metadata. Versions: 
 | Flags unreliable text | Deterministic review flags and fidelity score: invisible text, scanned pages, uncertain tables and more | Not stated in its README | Can spot scanned pages before OCR |
 | OCR | Optional offline companion, only on pages Tier 1 flags, no network | Not stated in its README | Not included; its README describes spotting scanned pages before they are sent to OCR |
 | Hostile PDF limits | Isolated child process with time and memory limits (default in the CLI) | Not stated in its README | Not stated in its README |
-| On npm | Not yet | Yes | Yes |
+| On npm | Yes (0.1.1) | Yes | Yes |
 
 Use pdf-parse or unpdf when you need browser or edge runtimes, image extraction or page rendering. Use this package when you want local extraction with review flags, bounding-box citations and limits on hostile files.
 

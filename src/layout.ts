@@ -6,6 +6,7 @@
 
 import type { TextItem } from "pdfjs-dist/types/src/display/api.js";
 import {
+  applyMatrix,
   bboxesOverlap,
   isAmountToken,
   rectToDisplayBBox,
@@ -16,8 +17,20 @@ import type { Matrix6 } from "./geometry.js";
 import type { BBox } from "./reviewTypes.js";
 import type { PdfLine, PdfTable, PdfTableCell, PdfTableRow } from "./types.js";
 
+/**
+ * Direction the baseline advances on the displayed page.
+ * `ltr` is ordinary horizontal text. `rtl`, `down` and `up` occur when the page `/Rotate`
+ * entry (or a rotated text matrix) turns horizontal text by 180, 90 or 270 degrees.
+ */
+export type TextFlow = "ltr" | "rtl" | "down" | "up";
+
 /** Internal text run projected into display coordinates. */
 export interface DisplayRun {
+  /** Baseline start point in display coordinates. */
+  readonly originX: number;
+  readonly originY: number;
+  /** Direction the baseline advances on the displayed page. */
+  readonly flow: TextFlow;
   /** Non-empty text string. */
   readonly text: string;
   /** Display-space bounding box. */
@@ -68,8 +81,25 @@ function projectRun(
   const bbox = rectToDisplayBBox(vpTransform, tx, ty, tx + width, ty + height, pageWidth, pageHeight);
   const fontSize = Math.max(4, round2(Math.max(height, scaleY)));
   const vertical = item.dir === "ttb";
+  const [originX, originY] = applyMatrix(vpTransform, tx, ty);
+  const flow = baselineFlow(item, vpTransform, vertical);
   const invisible = invisibleRegions.some((reg) => bboxesOverlap(bbox, reg, 0.1));
-  return { text: item.str, bbox, fontSize, vertical, invisible };
+  return { text: item.str, bbox, originX, originY, flow, fontSize, vertical, invisible };
+}
+
+/**
+ * Classify the baseline direction of a text item after the viewport transform.
+ * Vertical writing (`ttb`) keeps the existing horizontal-line grouping and reports `ltr`.
+ */
+function baselineFlow(item: TextItem, vp: Matrix6, vertical: boolean): TextFlow {
+  if (vertical) return "ltr";
+  const tr = item.transform as readonly number[];
+  const a = tr[0] ?? 0;
+  const b = tr[1] ?? 0;
+  const dx = vp[0] * a + vp[2] * b;
+  const dy = vp[1] * a + vp[3] * b;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? "rtl" : "ltr";
+  return dy > 0 ? "down" : "up";
 }
 
 function medianHeight(runs: readonly DisplayRun[]): number {
@@ -84,11 +114,53 @@ interface RawLine {
   vertical: boolean;
 }
 
+/**
+ * Position of a run along its reading axis (the axis lines are stacked on) and along its baseline.
+ * For `ltr` the reading axis is display y and the baseline axis is display x, which is the
+ * original behaviour. Turned text swaps or reverses those axes so lines stay separate and ordered.
+ */
+function axisPositions(run: DisplayRun): { stack: number; along: number } {
+  switch (run.flow) {
+    case "rtl":
+      return { stack: -run.originY, along: -run.originX };
+    case "down":
+      return { stack: -run.originX, along: run.originY };
+    case "up":
+      return { stack: run.originX, along: -run.originY };
+    default:
+      return { stack: (run.bbox[1] + run.bbox[3]) / 2, along: run.bbox[0] };
+  }
+}
+
 function groupIntoRawLines(runs: readonly DisplayRun[], yTolerance: number): RawLine[] {
-  const sorted = [...runs].sort((a, b) => a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
+  const flows = new Set(runs.map((r) => r.flow));
+  if (flows.size > 1 || !flows.has("ltr")) {
+    // Turned text (or a mix): group each flow on its own axes, in flow order ltr, rtl, down, up.
+    const order: readonly TextFlow[] = ["ltr", "rtl", "down", "up"];
+    const out: RawLine[] = [];
+    for (const flow of order) {
+      const subset = runs.filter((r) => r.flow === flow);
+      if (subset.length > 0) out.push(...groupOneFlow(subset, flow === "ltr" ? yTolerance : turnedTolerance(subset)));
+    }
+    return out;
+  }
+  return groupOneFlow(runs, yTolerance);
+}
+
+/** Line tolerance for turned text: a fraction of the font size, since bbox height is the text length there. */
+function turnedTolerance(runs: readonly DisplayRun[]): number {
+  const sizes = runs.map((r) => r.fontSize).sort((a, b) => a - b);
+  return Math.max(2, (sizes[Math.floor(sizes.length / 2)] ?? 12) * 0.4);
+}
+
+function groupOneFlow(runs: readonly DisplayRun[], yTolerance: number): RawLine[] {
+  const pos = new Map<DisplayRun, { stack: number; along: number }>();
+  for (const run of runs) pos.set(run, axisPositions(run));
+  const at = (run: DisplayRun): { stack: number; along: number } => pos.get(run) ?? { stack: 0, along: 0 };
+  const sorted = [...runs].sort((a, b) => at(a).stack - at(b).stack || at(a).along - at(b).along);
   const lines: RawLine[] = [];
   for (const run of sorted) {
-    const centerY = (run.bbox[1] + run.bbox[3]) / 2;
+    const centerY = at(run).stack;
     let target: RawLine | undefined;
     for (let i = lines.length - 1; i >= 0; i -= 1) {
       const candidate = lines[i];
@@ -106,8 +178,9 @@ function groupIntoRawLines(runs: readonly DisplayRun[], yTolerance: number): Raw
     }
   }
   for (const line of lines) {
-    line.runs.sort((a, b) => a.bbox[0] - b.bbox[0]);
+    line.runs.sort((a, b) => at(a).along - at(b).along);
   }
+  lines.sort((a, b) => a.baselineY - b.baselineY);
   return lines;
 }
 
@@ -156,7 +229,7 @@ function assembleLine(raw: RawLine, lineNumber: number, columnGapPts: number): P
   for (const run of raw.runs) {
     if (run.invisible) invisibleCount += 1;
     if (prev !== null) {
-      const gap = run.bbox[0] - prev.bbox[2];
+      const gap = baselineGap(prev, run);
       const fs = Math.max(prev.fontSize, run.fontSize);
       if (gap >= columnGapPts) {
         parts.push("\t");
@@ -180,6 +253,29 @@ function assembleLine(raw: RawLine, lineNumber: number, columnGapPts: number): P
     line.invisible = true;
   }
   return line;
+}
+
+/**
+ * Distance between the end of `prev` and the start of `run` along the baseline, in display points.
+ * Horizontal left-to-right text uses the original bbox measure. Turned text measures between
+ * baseline origins along its own direction, because its axis-aligned bbox does not follow the baseline.
+ */
+function baselineGap(prev: DisplayRun, run: DisplayRun): number {
+  switch (run.flow) {
+    case "rtl":
+      return prev.originX - run.originX - runAdvance(prev);
+    case "down":
+      return run.originY - prev.originY - runAdvance(prev);
+    case "up":
+      return prev.originY - run.originY - runAdvance(prev);
+    default:
+      return run.bbox[0] - prev.bbox[2];
+  }
+}
+
+/** Length of a run along its baseline. For turned text the axis-aligned bbox extent along that axis is exact. */
+function runAdvance(run: DisplayRun): number {
+  return run.flow === "down" || run.flow === "up" ? run.bbox[3] - run.bbox[1] : run.bbox[2] - run.bbox[0];
 }
 
 interface CandidateTableLine {

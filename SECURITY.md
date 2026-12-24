@@ -23,9 +23,9 @@ the isolated child-process limits (timeout and memory), the symlink checks on es
 the offline guarantee of the optional OCR companion.
 
 Out of scope: vulnerabilities in your own configuration or in the other software this project works
-with (\`pdfjs-dist\`, \`tesseract.js\`, \`@napi-rs/canvas\`), and limits the README already documents as
+with (`pdfjs-dist`, `tesseract.js`, `@napi-rs/canvas`), and limits the README already documents as
 known gaps (improving those is welcome as an ordinary issue or pull request).
 
 ## Supported versions
 
-Only the latest commit on \`main\` is supported. No release has been published to npm.
+Only the latest release on npm (0.1.1) and the latest commit on `main` are supported.

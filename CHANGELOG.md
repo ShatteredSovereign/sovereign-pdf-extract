@@ -4,6 +4,21 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-23
+
+### Fixed
+
+- Reading order on rotated pages: on a page turned by `/Rotate 90` or `/Rotate 270`, every line was merged into one line, and on `/Rotate 180` lines came back bottom to top with the runs on each line reversed. Sideways text drawn with a rotated text matrix was glued into one line. Lines are now grouped and ordered along the direction the baseline advances on the displayed page, so these pages read top to bottom in the original order. Unrotated horizontal text is unchanged. Found by the launch benchmark; covered by `test/rotatedTextOrder.test.ts`. Two-column pages and tables on rotated pages are still not read in column order (see the README limits).
+
+### Added
+
+- `npm run bench:launch` (`scripts/launch-benchmark.mjs`): launch benchmark and stress suite covering line-by-line extraction accuracy on 11 synthetic documents, rotated pages, scale and memory, 19 hostile, malformed and encrypted inputs, 2,000 seeded mutations, offline OCR on clean, skewed and low-resolution scans, and determinism. The report is `docs/benchmarks/2026-12-23-pdf-extract-launch/report.md`.
+- `docs/demo.gif` regenerated from a live run of `scripts/demo.mjs`. It adds a `/Rotate 90` page read in drawn order and a summary of the launch benchmark report, and the `check-update` step shows the live npm result instead of the old "no published version" message.
+
+### Changed
+
+- README, `llms.txt` and `SECURITY.md`: `sovereign-pdf-extract` is on npm, so the install instructions use `npm install sovereign-pdf-extract` again. The optional OCR companion is still not on npm and is installed from the GitHub Release tarball. The README limits now list rotated pages with columns or tables, three-column pages, and damaged cross-reference tables or junk before the header.
+
 ### Added
 
 - Command line: when a file that is not a PDF is named `.docx`, `.xlsx`, `.pptx`, `.docm`, `.xlsm` or `.pptm` (any letter case), standard error gets `extract: <file>: not a PDF file. For Office files (.docx, .xlsx, .pptx), see sovereign-ooxml-text-extract (https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract).` Before, this case printed nothing on standard error. Standard output, JSON results and exit codes are unchanged, and other non-PDF inputs get no hint.
