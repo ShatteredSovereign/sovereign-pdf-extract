@@ -2,7 +2,7 @@
 
 > Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Local-first.
 
-Node.js 22.12 or newer. ESM only. MIT license. Not yet published on npm; install from GitHub (see the README). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, also not yet on npm.
+Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-pdf-extract` (0.1.1). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, which is not on npm and ships as a tarball on the GitHub Release.
 
 ## When to use
 
@@ -19,7 +19,7 @@ Node.js 22.12 or newer. ESM only. MIT license. Not yet published on npm; install
 
 ## Install and minimal example
 
-Not on npm yet. From a checkout:
+From npm: `npm install sovereign-pdf-extract`, then `npx sovereign-pdf-extract extract statement.pdf --json --layout --review`. From a checkout:
 
 ```sh
 git clone https://github.com/ShatteredSovereign/sovereign-pdf-extract.git
@@ -40,6 +40,7 @@ const result = await extractPdf(new Uint8Array(await readFile("statement.pdf")),
 - Tier 2 is optional offline OCR through a pluggable adapter, run only on pages Tier 1 flags.
 - Tier 3 exports flagged crops for a caller-supplied reader; the library makes no network or model calls.
 - The `review` result matches the contract of sovereign-ooxml-text-extract.
+- Rotated pages: single-column pages turned by /Rotate 90, 180 or 270 are read top to bottom in order (fixed in 0.1.1). Two-column layouts and tables on rotated pages, and three-column pages, are not read in column order.
 - Digital signatures and XFA forms are detected and flagged, not verified or rendered.
 - Output: text, or JSON (add `--layout` for page layout and line bounding boxes).
 
@@ -53,6 +54,7 @@ const result = await extractPdf(new Uint8Array(await readFile("statement.pdf")),
 - [README](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/README.md): install from source, command line, library API, review contract, benchmarks and known gaps
 - [CHANGELOG](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/CHANGELOG.md): changes per version
 - [Examples](https://github.com/ShatteredSovereign/sovereign-pdf-extract/tree/main/examples): runnable Node.js examples
+- [Launch benchmark and stress report](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/docs/benchmarks/2026-12-23-pdf-extract-launch/report.md): extraction accuracy, rotated pages before and after the reading-order fix, hostile and malformed inputs, 2,000 mutations, offline OCR, scale and determinism
 - [Conformance fixtures](https://github.com/ShatteredSovereign/sovereign-pdf-extract/tree/main/conformance): versioned JSON test vectors
 - [CONTRIBUTING](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/CONTRIBUTING.md): development setup and checks
 - [Security policy](https://github.com/ShatteredSovereign/sovereign-pdf-extract/blob/main/SECURITY.md): private vulnerability reporting

@@ -26,6 +26,7 @@ Useful individual commands:
 | `npm run build` | Builds `dist/` for both packages. |
 | `npm run smoke` | Packs the tarballs and installs them into a throwaway project. |
 | `npm run benchmark` | Regenerates `docs/benchmark-report.md`. |
+| `npm run bench:launch` | Regenerates the launch benchmark report in `docs/benchmarks/2026-12-23-pdf-extract-launch/`. |
 | `npm run demo` | Runs the terminal demo used for `docs/demo.gif`. |
 
 ## Module layout

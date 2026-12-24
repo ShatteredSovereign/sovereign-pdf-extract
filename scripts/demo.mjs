@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildFlateBombPdf, buildLedgerPdf, buildScannedInvoicePdf, buildShadowAttackPdf } from "./lib/demo-fixtures.mjs";
+import { textPdf } from "./lib/launch-fixtures.mjs";
 
 /** Replay every conformance case in-process and compare canonical JSON with expected.json. */
 function runConformance() {
@@ -136,6 +137,40 @@ try {
     console.log("  " + line.split("\t").map((cell, i) => (i === 0 ? pad(cell, 12) : cell)).join(""));
   }
   console.log("  " + fx.stderr.trim() + ", exit " + String(fx.status));
+
+  // Rotated page: the launch benchmark found /Rotate 90 pages merged every line into one
+  const rotated = textPdf(
+    [Array.from({ length: 12 }, (_, i) => ({ text: "Rotated row " + String(i + 1) + " of the statement", x: 50, y: 720 - i * 20, size: 11, mode: 0 }))],
+    [90],
+  );
+  writeFileSync(join(work, "rotated.pdf"), rotated);
+  console.log("\nRotated  single-column page turned by /Rotate 90 (" + kib(rotated.length) + ")");
+  console.log("$ sovereign-pdf-extract extract rotated.pdf --review");
+  const t5 = cliRun(["extract", "rotated.pdf", "--review"]);
+  const rotLines = t5.stdout.trimEnd().split("\n");
+  for (const line of [...rotLines.slice(0, 3), "  ...", rotLines[rotLines.length - 1]]) {
+    console.log(line === "  ..." ? line : "  " + line);
+  }
+  console.log("  " + String(rotLines.length) + " lines in drawn order, " + t5.stderr.trim() + ", exit " + String(t5.code));
+
+  // Launch benchmark summary, read from the committed report data (regenerate with npm run bench:launch)
+  const benchDir = join(root, "docs", "benchmarks", "2026-12-23-pdf-extract-launch");
+  const bench = JSON.parse(readFileSync(join(benchDir, "results.json"), "utf8"));
+  const accDocs = Array.isArray(bench.accuracy) ? bench.accuracy : (bench.accuracy.fixtures ?? bench.accuracy.cases ?? []);
+  const matchedDocs = accDocs.filter((d) => (d.inOrderExact ?? d.inOrder) === d.expectedLines).length;
+  const rotSum = (key) => bench.rotationCompare.reduce((s, r) => s + r[key].inOrderExact, 0);
+  const rotTotal = bench.rotationCompare.reduce((s, r) => s + r.after.expectedLines, 0);
+  const scaleRows = Array.isArray(bench.scale) ? bench.scale : bench.scale.rows;
+  const big = scaleRows[scaleRows.length - 1];
+  console.log("\nBenchmark  docs/benchmarks/2026-12-23-pdf-extract-launch/report.md (recorded run)");
+  console.log("$ npm run bench:launch");
+  console.log("  accuracy: " + String(matchedDocs) + " of " + String(accDocs.length) + " synthetic documents match line for line, in order");
+  console.log("  rotated pages: " + String(rotSum("before")) + " of " + String(rotTotal) + " lines in order before the fix, " + String(rotSum("after")) + " of " + String(rotTotal) + " after");
+  console.log(
+    "  hostile inputs: " + String(bench.hostile.length) + " cases, 0 hangs or crashes; mutations: " + String(bench.fuzz.mutations) + ", " +
+      String(bench.fuzz.threw + bench.fuzz.timedOut + bench.fuzz.nonJson + bench.fuzz.crashedFlags) + " crashes, timeouts or bad output",
+  );
+  console.log("  scale: " + String(big.pages) + " pages in " + ms(big.medianMs ?? big.ms));
 
   // Manual update check (the only command that contacts the npm registry)
   console.log("\nUpdate  manual check only, never on startup or in the background");

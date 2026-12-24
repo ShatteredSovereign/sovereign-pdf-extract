@@ -1,0 +1,787 @@
+{
+  "package": "sovereign-pdf-extract",
+  "version": "0.1.0",
+  "environment": {
+    "os": "Linux 6.12.115+ (linux/x64)",
+    "cpu": "Intel(R) Xeon(R) Processor, 8 logical cores",
+    "ramGiB": 15.6,
+    "node": "v24.24.0"
+  },
+  "accuracy": [
+    {
+      "name": "single-column prose (31 lines)",
+      "inputSha256": "81bb027a084ebb4f93d39f420165425a1a6c07c5e8c96091f7bac12c1b286709",
+      "bytes": 3877,
+      "expectedLines": 31,
+      "actualLines": 31,
+      "inOrderExact": 31,
+      "presentAnywhere": 31,
+      "flags": [],
+      "tier": "clean",
+      "actualPreview": [
+        "Monthly Operations Summary",
+        "Line 1: Credit deposit balance audit deposit deposit invoice.",
+        "Line 2: Ledger balance payroll credit statement accrual statement."
+      ]
+    },
+    {
+      "name": "multi-page single column (5 pages)",
+      "inputSha256": "528424b9d16000c1100ccfbc3439d50b0b6ff24542aba8c3f12c0dcbae2b1d83",
+      "bytes": 14454,
+      "expectedLines": 125,
+      "actualLines": 125,
+      "inOrderExact": 125,
+      "presentAnywhere": 125,
+      "flags": [],
+      "tier": "clean",
+      "actualPreview": [
+        "Page 1 row 1 Receipt balance vendor accrual receipt vendor",
+        "Page 1 row 2 Statement invoice ledger vendor payroll payroll",
+        "Page 1 row 3 Audit statement invoice balance credit quarter"
+      ]
+    },
+    {
+      "name": "two columns, interleaved drawing order",
+      "inputSha256": "891933103ad82eee25692c222cf6d23ea2c68fb0120a943856a4ab44d8a29d7b",
+      "bytes": 4402,
+      "expectedLines": 49,
+      "actualLines": 49,
+      "inOrderExact": 49,
+      "presentAnywhere": 49,
+      "flags": [
+        "multi_column_layout"
+      ],
+      "tier": "clean",
+      "actualPreview": [
+        "Two Column Bulletin",
+        "L1 Ledger accrual audit credit",
+        "L2 Audit vendor receipt ledger"
+      ]
+    },
+    {
+      "name": "two columns, right column drawn first",
+      "inputSha256": "b50d0065ba30c939fdcc0e6504ccda42d8a29f6108f1ec8ad6abf4e4c57788ee",
+      "bytes": 4402,
+      "expectedLines": 49,
+      "actualLines": 49,
+      "inOrderExact": 49,
+      "presentAnywhere": 49,
+      "flags": [
+        "multi_column_layout"
+      ],
+      "tier": "clean",
+      "actualPreview": [
+        "Two Column Bulletin",
+        "L1 Ledger accrual audit credit",
+        "L2 Audit vendor receipt ledger"
+      ]
+    },
+    {
+      "name": "three columns of prose",
+      "inputSha256": "9d04804e39569900710bcebd589ccf5cc82ff92a500c91140c3ec5bbc301e91e",
+      "bytes": 4370,
+      "expectedLines": 60,
+      "actualLines": 40,
+      "inOrderExact": 20,
+      "presentAnywhere": 20,
+      "flags": [
+        "multi_column_layout"
+      ],
+      "tier": "clean",
+      "actualPreview": [
+        "A1 Payroll vendor",
+        "A2 Credit vendor",
+        "A3 Credit deposit"
+      ]
+    },
+    {
+      "name": "financial table (label + 3 amount columns)",
+      "inputSha256": "da0ffe735257430d20fded144250428874738c91a99c2df436feff5eb239eaec",
+      "bytes": 2983,
+      "expectedLines": 12,
+      "actualLines": 12,
+      "inOrderExact": 12,
+      "presentAnywhere": 12,
+      "flags": [],
+      "tier": "clean",
+      "actualPreview": [
+        "Income Statement",
+        "Account\tQ3 2026\tQ4 2026\tChange",
+        "Consulting Revenue\t$651.86\t$167.44\t-$484.42"
+      ]
+    },
+    {
+      "name": "single column on a /Rotate 90 page",
+      "inputSha256": "03ebfbe821c7ea51eabdb40e537172f84229ffc8e408581a1bcdadfa94fed5df",
+      "bytes": 1459,
+      "expectedLines": 12,
+      "actualLines": 12,
+      "inOrderExact": 12,
+      "presentAnywhere": 12,
+      "flags": [
+        "page_rotated"
+      ],
+      "tier": "clean",
+      "actualPreview": [
+        "Rotated row 1 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 3 of the statement"
+      ]
+    },
+    {
+      "name": "single column on a /Rotate 180 page",
+      "inputSha256": "5e178358d322ca5034edad370ed495be5e5221ef44bd78b5bd8ffa43dff00d73",
+      "bytes": 1460,
+      "expectedLines": 12,
+      "actualLines": 12,
+      "inOrderExact": 12,
+      "presentAnywhere": 12,
+      "flags": [
+        "page_rotated"
+      ],
+      "tier": "clean",
+      "actualPreview": [
+        "Rotated row 1 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 3 of the statement"
+      ]
+    },
+    {
+      "name": "single column on a /Rotate 270 page",
+      "inputSha256": "878afe85ea7110170ed88dbe3040c9cb17848d89d22f9cf2158808672590bd7d",
+      "bytes": 1460,
+      "expectedLines": 12,
+      "actualLines": 12,
+      "inOrderExact": 12,
+      "presentAnywhere": 12,
+      "flags": [
+        "page_rotated"
+      ],
+      "tier": "clean",
+      "actualPreview": [
+        "Rotated row 1 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 3 of the statement"
+      ]
+    },
+    {
+      "name": "sideways text (rotated text matrix)",
+      "inputSha256": "f9d30c4c3b05bc2c4c353ebdca3d7aaf5256af0baf490d219197ad571fabe6bc",
+      "bytes": 922,
+      "expectedLines": 6,
+      "actualLines": 6,
+      "inOrderExact": 6,
+      "presentAnywhere": 6,
+      "flags": [],
+      "tier": "clean",
+      "actualPreview": [
+        "Sideways label 1",
+        "Sideways label 2",
+        "Sideways label 3"
+      ]
+    },
+    {
+      "name": "invisible-text shadow (hidden 900.00 under visible 100.00)",
+      "inputSha256": "e468f3e69cc05305cd3db4fa8eff146ee51f4bcf28ecda1bdce65b2e6d69b68a",
+      "bytes": 754,
+      "expectedLines": 3,
+      "actualLines": 3,
+      "inOrderExact": 3,
+      "presentAnywhere": 3,
+      "flags": [
+        "invisible_text"
+      ],
+      "tier": "review_recommended",
+      "expectedFlag": "invisible_text",
+      "expectedFlagSeen": true,
+      "actualPreview": [
+        "Account Statement - December 2026",
+        "Invoice Total Amount Due: 100.00 USD",
+        "900.00"
+      ]
+    }
+  ],
+  "rotationCompare": [
+    {
+      "name": "single column on a /Rotate 90 page",
+      "before": {
+        "expectedLines": 12,
+        "actualLines": 1,
+        "inOrderExact": 0,
+        "presentAnywhere": 0
+      },
+      "after": {
+        "expectedLines": 12,
+        "actualLines": 12,
+        "inOrderExact": 12,
+        "presentAnywhere": 12
+      },
+      "beforeLines": [
+        "Rotated row 12 of the statement Rotated row 11 of the statement Rotated row 10 of the statement Rotated row 9 of the statement Rotated row 8 of the statement Rotated row 7 of the statement Rotated row 6 of the statement Rotated row 5 of the statement Rotated row 4 of the statement Rotated row 3 of the statement Rotated row 2 of the statement Rotated row 1 of the statement"
+      ],
+      "afterLines": [
+        "Rotated row 1 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 3 of the statement",
+        "Rotated row 4 of the statement",
+        "Rotated row 5 of the statement",
+        "Rotated row 6 of the statement",
+        "Rotated row 7 of the statement",
+        "Rotated row 8 of the statement",
+        "Rotated row 9 of the statement",
+        "Rotated row 10 of the statement",
+        "Rotated row 11 of the statement",
+        "Rotated row 12 of the statement"
+      ]
+    },
+    {
+      "name": "single column on a /Rotate 180 page",
+      "before": {
+        "expectedLines": 12,
+        "actualLines": 12,
+        "inOrderExact": 0,
+        "presentAnywhere": 12
+      },
+      "after": {
+        "expectedLines": 12,
+        "actualLines": 12,
+        "inOrderExact": 12,
+        "presentAnywhere": 12
+      },
+      "beforeLines": [
+        "Rotated row 12 of the statement",
+        "Rotated row 11 of the statement",
+        "Rotated row 10 of the statement",
+        "Rotated row 9 of the statement",
+        "Rotated row 8 of the statement",
+        "Rotated row 7 of the statement",
+        "Rotated row 6 of the statement",
+        "Rotated row 5 of the statement",
+        "Rotated row 4 of the statement",
+        "Rotated row 3 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 1 of the statement"
+      ],
+      "afterLines": [
+        "Rotated row 1 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 3 of the statement",
+        "Rotated row 4 of the statement",
+        "Rotated row 5 of the statement",
+        "Rotated row 6 of the statement",
+        "Rotated row 7 of the statement",
+        "Rotated row 8 of the statement",
+        "Rotated row 9 of the statement",
+        "Rotated row 10 of the statement",
+        "Rotated row 11 of the statement",
+        "Rotated row 12 of the statement"
+      ]
+    },
+    {
+      "name": "single column on a /Rotate 270 page",
+      "before": {
+        "expectedLines": 12,
+        "actualLines": 1,
+        "inOrderExact": 0,
+        "presentAnywhere": 0
+      },
+      "after": {
+        "expectedLines": 12,
+        "actualLines": 12,
+        "inOrderExact": 12,
+        "presentAnywhere": 12
+      },
+      "beforeLines": [
+        "Rotated row 1 of the statement Rotated row 2 of the statement Rotated row 3 of the statement Rotated row 4 of the statement Rotated row 5 of the statement Rotated row 6 of the statement Rotated row 7 of the statement Rotated row 8 of the statement Rotated row 9 of the statement Rotated row 10 of the statement Rotated row 11 of the statement Rotated row 12 of the statement"
+      ],
+      "afterLines": [
+        "Rotated row 1 of the statement",
+        "Rotated row 2 of the statement",
+        "Rotated row 3 of the statement",
+        "Rotated row 4 of the statement",
+        "Rotated row 5 of the statement",
+        "Rotated row 6 of the statement",
+        "Rotated row 7 of the statement",
+        "Rotated row 8 of the statement",
+        "Rotated row 9 of the statement",
+        "Rotated row 10 of the statement",
+        "Rotated row 11 of the statement",
+        "Rotated row 12 of the statement"
+      ]
+    },
+    {
+      "name": "sideways text (rotated text matrix)",
+      "before": {
+        "expectedLines": 6,
+        "actualLines": 1,
+        "inOrderExact": 0,
+        "presentAnywhere": 0
+      },
+      "after": {
+        "expectedLines": 6,
+        "actualLines": 6,
+        "inOrderExact": 6,
+        "presentAnywhere": 6
+      },
+      "beforeLines": [
+        "Sideways label 1Sideways label 2Sideways label 3Sideways label 4Sideways label 5Sideways label 6"
+      ],
+      "afterLines": [
+        "Sideways label 1",
+        "Sideways label 2",
+        "Sideways label 3",
+        "Sideways label 4",
+        "Sideways label 5",
+        "Sideways label 6"
+      ]
+    }
+  ],
+  "scale": [
+    {
+      "pages": 50,
+      "bytes": 206502,
+      "inputSha256": "3ff87d218708c0e3b98a0e64e2892b8ff1c8f7e0fa6bb80e9125f6eb8ffad1ff",
+      "medianMs": 106.46780599999988,
+      "minMs": 104.8090830000001,
+      "maxMs": 142.73352,
+      "pagesPerSec": 469.62553168419805,
+      "lines": 956,
+      "tables": 50,
+      "sampledPeakRssMiB": 417.28515625,
+      "childMaxRssMiB": 255.80859375,
+      "outputSha256": "02f1d342a4aac64bd3b78484d9e178c76b8d94620a99a7894a3b0ebbdfa25821",
+      "identicalRuns": true,
+      "repeats": 3
+    },
+    {
+      "pages": 250,
+      "bytes": 1009208,
+      "inputSha256": "3c80394971c9d68848f3675a9d69d5fa690880a8605d7509a024bf3697858eed",
+      "medianMs": 514.047975,
+      "minMs": 481.2987769999995,
+      "maxMs": 529.5277879999999,
+      "pagesPerSec": 486.3359300267645,
+      "lines": 4768,
+      "tables": 250,
+      "sampledPeakRssMiB": 541.21484375,
+      "childMaxRssMiB": 286.8125,
+      "outputSha256": "c0793352f08de78c90a8346ef787471eab0f84bff8ebc89ee48ee9ea4730cfbc",
+      "identicalRuns": true,
+      "repeats": 3
+    },
+    {
+      "pages": 1000,
+      "bytes": 4026240,
+      "inputSha256": "4b5e4fca4cdc1315aea2fe8f81d66277b713581b23b7381a6cd76248c2ec8ec5",
+      "medianMs": 1981.525369,
+      "minMs": 1925.2826209999985,
+      "maxMs": 2020.000540000001,
+      "pagesPerSec": 504.6617195240159,
+      "lines": 19103,
+      "tables": 1000,
+      "sampledPeakRssMiB": 661.63671875,
+      "childMaxRssMiB": 427.3515625,
+      "outputSha256": "4c6f7527fb5b72d8248ba78886d3d545fbfae31d30d38b5c662114dbdca40446",
+      "identicalRuns": true,
+      "repeats": 3
+    }
+  ],
+  "hostile": [
+    {
+      "name": "valid one-line PDF (control)",
+      "bytes": 615,
+      "expected": "text extracted",
+      "ms": 838.8886899999998,
+      "exit": 0,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "tier clean; 1 pages returned",
+      "textChars": 27,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "empty file",
+      "bytes": 0,
+      "expected": "clean error",
+      "ms": 766.5252670000009,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "plain text named .pdf",
+      "bytes": 26,
+      "expected": "clean error",
+      "ms": 775.191681999997,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "truncated PDF (first 60% of bytes)",
+      "bytes": 369,
+      "expected": "clean error or partial text",
+      "ms": 820.7599149999987,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason invalid-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "header only (%PDF-1.4)",
+      "bytes": 9,
+      "expected": "clean error",
+      "ms": 799.5787970000019,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason invalid-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "broken startxref and xref offset",
+      "bytes": 611,
+      "expected": "text recovered",
+      "ms": 824.4559630000003,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason invalid-pdf; tier review_required; flags input_unreadable, page_skipped; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "1 KiB junk before %PDF header",
+      "bytes": 1629,
+      "expected": "text recovered",
+      "ms": 724.3473970000014,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "64 KiB junk before %PDF header",
+      "bytes": 66141,
+      "expected": "clean error or text recovered",
+      "ms": 756.4987129999972,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "incremental update after %%EOF",
+      "bytes": 644,
+      "expected": "text extracted",
+      "ms": 824.7807680000005,
+      "exit": 0,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "tier clean; flags incremental_updates; 1 pages returned",
+      "textChars": 16,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "circular page tree",
+      "bytes": 329,
+      "expected": "clean error, no hang",
+      "ms": 804.0333129999999,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason invalid-pdf; tier review_required; flags input_unreadable, page_skipped; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "/Contents nested 200 arrays deep",
+      "bytes": 998,
+      "expected": "no crash",
+      "ms": 816.932041,
+      "exit": 0,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason no-text; tier clean; 1 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "20,000 empty pages",
+      "bytes": 2078080,
+      "expected": "page limit or completes",
+      "ms": 7278.8598260000035,
+      "exit": 0,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "tier review_required; flags low_text_for_size, page_limit_reached; 5000 pages returned",
+      "textChars": 4999,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "user-password encrypted PDF",
+      "bytes": 1065,
+      "expected": "reported encrypted",
+      "ms": 858.4222279999958,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason encrypted; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "owner-password (permissions only) PDF",
+      "bytes": 1065,
+      "expected": "text extracted, flagged",
+      "ms": 828.1091220000017,
+      "exit": 0,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "tier clean; flags encrypted_permissions_only, page_rotated; 1 pages returned",
+      "textChars": 7,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "flate bomb, 180 MiB inflated, 128 MiB cap",
+      "bytes": 184037,
+      "expected": "stopped by memory cap",
+      "ms": 688.8728289999999,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason invalid-pdf; tier review_required; flags budget_exceeded; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "real .docx named .docx",
+      "bytes": 36822,
+      "expected": "not a PDF, hint on stderr",
+      "ms": 761.6558369999984,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": true,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "real .xlsx named .xlsx",
+      "bytes": 9511,
+      "expected": "not a PDF, hint on stderr",
+      "ms": 756.5630510000046,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": true,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "real .pptx named .pptx",
+      "bytes": 34759,
+      "expected": "not a PDF, hint on stderr",
+      "ms": 757.4537100000016,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": true,
+      "stdoutHasHint": false
+    },
+    {
+      "name": "real .docx renamed to .pdf",
+      "bytes": 36822,
+      "expected": "not a PDF",
+      "ms": 752.3448639999988,
+      "exit": 1,
+      "timedOut": false,
+      "jsonOk": true,
+      "outcome": "emptyReason not-a-pdf; tier review_required; flags input_unreadable; 0 pages returned",
+      "textChars": 0,
+      "stderrHint": false,
+      "stdoutHasHint": false
+    }
+  ],
+  "fuzz": {
+    "mutations": 2000,
+    "threw": 0,
+    "timedOut": 0,
+    "nonJson": 0,
+    "exitCodes": {
+      "0": 1240,
+      "1": 760
+    },
+    "outcomes": {
+      "no-text": 115,
+      "extracted": 1125,
+      "invalid-pdf": 653,
+      "encrypted": 98,
+      "not-a-pdf": 9
+    },
+    "crashedFlags": 0,
+    "maxMs": 1931.9839829999837
+  },
+  "ocr": [
+    {
+      "name": "clean scan, 5 lines",
+      "bytes": 30755,
+      "ms": 2278.1382899999153,
+      "exit": 0,
+      "linesExpected": 5,
+      "linesExact": 5,
+      "charRecall": 1,
+      "outputLines": [
+        "INVOICE 2026-Q4",
+        "SUBTOTAL $1,200.00",
+        "TAX $96.00",
+        "TOTAL DUE $1,296.00",
+        "THANK YOU FOR YOUR BUSINESS"
+      ],
+      "networkAttemptsBlocked": 0,
+      "tier": "review_required",
+      "flags": [
+        "ocr_low_confidence_amount",
+        "ocr_low_confidence",
+        "scanned_page_ocrd"
+      ]
+    },
+    {
+      "name": "scan rotated 3 degrees",
+      "bytes": 45730,
+      "ms": 2009.4828759999946,
+      "exit": 0,
+      "linesExpected": 5,
+      "linesExact": 0,
+      "charRecall": 0.8625,
+      "outputLines": [
+        "INVOICE 2026-4",
+        "SUBTOTAL $1,200,0¢",
+        "TAX $96,00",
+        "TOTAL DE $1,296,0¢",
+        "THANK YOU Fop YOUR BUSES;"
+      ],
+      "networkAttemptsBlocked": 0,
+      "tier": "review_recommended",
+      "flags": [
+        "ocr_low_confidence",
+        "scanned_page_ocrd"
+      ]
+    },
+    {
+      "name": "low-resolution scan (half size)",
+      "bytes": 8059,
+      "ms": 1781.9232030001003,
+      "exit": 0,
+      "linesExpected": 5,
+      "linesExact": 2,
+      "charRecall": 0.4875,
+      "outputLines": [
+        "INVOICE 2026-4",
+        "SUBTOTAL $1,200.00",
+        "TAX $96.00"
+      ],
+      "networkAttemptsBlocked": 0,
+      "tier": "review_required",
+      "flags": [
+        "ocr_low_confidence_amount",
+        "ocr_low_confidence",
+        "scanned_page_ocrd"
+      ]
+    }
+  ],
+  "determinism": [
+    {
+      "name": "single-column prose (31 lines)",
+      "identical": true,
+      "sha256": "f0a49341823670a04d2e3ce7793f5dd94a29710bf3976350e290b043e0631881"
+    },
+    {
+      "name": "multi-page single column (5 pages)",
+      "identical": true,
+      "sha256": "93c766fe360aa4e96dd28a738d8dec04e2694e342f12b443773a84ba37fbc135"
+    },
+    {
+      "name": "two columns, interleaved drawing order",
+      "identical": true,
+      "sha256": "3cf79c61e286c811752f274e636d65f98743fa51eac36a6faacf49e295d07182"
+    },
+    {
+      "name": "two columns, right column drawn first",
+      "identical": true,
+      "sha256": "3cf79c61e286c811752f274e636d65f98743fa51eac36a6faacf49e295d07182"
+    },
+    {
+      "name": "three columns of prose",
+      "identical": true,
+      "sha256": "f329e6c9f3e377deddc8c22ca244edf4f832c29824b1170f771a28598b0d0b4f"
+    },
+    {
+      "name": "financial table (label + 3 amount columns)",
+      "identical": true,
+      "sha256": "33dc8938637c6722f151549244557b4c4097d5edfad9527f91172f5b385a7048"
+    },
+    {
+      "name": "single column on a /Rotate 90 page",
+      "identical": true,
+      "sha256": "a1869bfc56337b8329aaa31f853ba292e1b5e4e50c7980c91ed683f101535a80"
+    },
+    {
+      "name": "single column on a /Rotate 180 page",
+      "identical": true,
+      "sha256": "59762c6e464b3c5ee786408f6302d181dde81de5bea8d3ffbe8a6efb2d3714d4"
+    },
+    {
+      "name": "single column on a /Rotate 270 page",
+      "identical": true,
+      "sha256": "be1fc2fa254196d9da6d240c72eb5e5d9b28f6555b5818dded25a90bbdda81b6"
+    },
+    {
+      "name": "sideways text (rotated text matrix)",
+      "identical": true,
+      "sha256": "90ba38cdc23271a47144b22bb70dedd8edf52fa0e535bcf10a2265b89bba64dc"
+    },
+    {
+      "name": "invisible-text shadow (hidden 900.00 under visible 100.00)",
+      "identical": true,
+      "sha256": "12eb5c82833ff5b4c7f68e3a4627bc279c59658a78dd9ebef6e132211d901713"
+    }
+  ],
+  "cliTimeoutMs": 30000,
+  "baseline": {
+    "path": "/workspace/pdf-launch/base/dist/index.js",
+    "sha256": "9cf05cd6744b5a929306c36d679f915de3cb14bb265fd01445dbb26546921092"
+  }
+}
