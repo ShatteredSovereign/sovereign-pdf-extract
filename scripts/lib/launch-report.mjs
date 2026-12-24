@@ -1,7 +1,7 @@
 /** Markdown report writer for scripts/launch-benchmark.mjs. Each section is rendered by its own function. */
 
 const fmt = (n, d = 1) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\t/g, "\\t").replace(/\n/g, " ");
+const cell = (s) => String(s).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\t/g, "\\t").replace(/\n/g, " ");
 const pct = (a, b) => (b === 0 ? "n/a" : fmt((100 * a) / b, 1) + "%");
 const code = (f) => "`" + f + "`";
 const flags = (list) => (list.length ? list.map(code).join(", ") : "none");
