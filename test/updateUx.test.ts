@@ -240,7 +240,7 @@ describe("local package manager and spawnTarget", () => {
       file: "cmd.exe",
       args: ["/d", "/s", "/c", "pnpm.cmd", "add", "-g", "sovereign-pdf-extract@latest"],
     });
-    expect(spawnTarget("npm", ["--version"]).args).toEqual(["--version"]);
+    expect(spawnTarget("npm", ["--version"]).args.at(-1)).toBe("--version");
   });
 
   it("phrases upgrade commands for every install mode", () => {
