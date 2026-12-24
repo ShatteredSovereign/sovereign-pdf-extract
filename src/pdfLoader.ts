@@ -66,6 +66,9 @@ export function classifyLoadError(err: unknown): PdfEmptyReason {
  * Always uses `isEvalSupported: false`, `enableScripting: false`, `enableXfa: false`,
  * local asset URLs, and a pixel cap on decoded images.
  */
+const DEFAULT_MAX_IMAGE_PIXELS = 40_000_000;
+
+/** Load a PDF document from bytes with bounded image allocation. */
 export async function loadPdfDocument(
   bytes: Uint8Array,
   options: { readonly password?: string; readonly maxImageSize?: number } = {},
@@ -82,7 +85,7 @@ export async function loadPdfDocument(
     useSystemFonts: false,
     disableFontFace: true,
     stopAtErrors: false,
-    maxImageSize: options.maxImageSize ?? 40_000_000,
+    maxImageSize: options.maxImageSize ?? DEFAULT_MAX_IMAGE_PIXELS,
     cMapUrl: assets.cMapUrl,
     cMapPacked: true,
     standardFontDataUrl: assets.standardFontDataUrl,

@@ -118,7 +118,9 @@ function groupIntoRawLines(runs: readonly DisplayRun[], yTolerance: number): Raw
 /** Line tolerance for turned text: a fraction of the font size, since bbox height is the text length there. */
 function turnedTolerance(runs: readonly DisplayRun[]): number {
   const sizes = runs.map((r) => r.fontSize).sort((a, b) => a - b);
-  return Math.max(2, (sizes[Math.floor(sizes.length / 2)] ?? 12) * 0.4);
+  const LINE_Y_TOLERANCE_RATIO = 0.4;
+  const DEFAULT_FONT_PTS = 12;
+  return Math.max(2, (sizes[Math.floor(sizes.length / 2)] ?? DEFAULT_FONT_PTS) * LINE_Y_TOLERANCE_RATIO);
 }
 
 function findMatchingLine(lines: readonly RawLine[], centerY: number, vertical: boolean, yTolerance: number): RawLine | undefined {
@@ -159,7 +161,8 @@ function isTrueTwoColumnSplit(runs: readonly DisplayRun[], splitX: number): bool
     return false;
   }
   const rightAmounts = rightRuns.filter((r) => isAmountToken(r.text)).length;
-  return rightAmounts / rightRuns.length < 0.5;
+  const RIGHT_AMOUNT_RATIO_THRESHOLD = 0.5;
+  return rightAmounts / rightRuns.length < RIGHT_AMOUNT_RATIO_THRESHOLD;
 }
 
 function countColumnBins(runs: readonly DisplayRun[], bins: number, binWidth: number): number[] {
@@ -173,7 +176,8 @@ function countColumnBins(runs: readonly DisplayRun[], bins: number, binWidth: nu
 }
 
 function detectColumnSplitX(runs: readonly DisplayRun[], pageWidth: number): number | null {
-  if (runs.length < 10 || pageWidth < 200) return null;
+  const MIN_TWO_COLUMN_WIDTH_PTS = 200;
+  if (runs.length < 10 || pageWidth < MIN_TWO_COLUMN_WIDTH_PTS) return null;
   const bins = 40;
   const binWidth = pageWidth / bins;
   const counts = countColumnBins(runs, bins, binWidth);

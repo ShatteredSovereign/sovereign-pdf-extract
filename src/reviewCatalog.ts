@@ -90,10 +90,12 @@ export function computeReviewTier(
   score: number,
   scanIncomplete: boolean,
 ): ReviewTier {
-  if (scanIncomplete || score < 60 || flags.some((flag) => flag.severity === "high")) {
+  const REVIEW_REQUIRED_SCORE = 60;
+  const REVIEW_RECOMMENDED_SCORE = 90;
+  if (scanIncomplete || score < REVIEW_REQUIRED_SCORE || flags.some((flag) => flag.severity === "high")) {
     return "review_required";
   }
-  if (score < 90 || flags.some((flag) => flag.severity === "warn")) {
+  if (score < REVIEW_RECOMMENDED_SCORE || flags.some((flag) => flag.severity === "warn")) {
     return "review_recommended";
   }
   return "clean";

@@ -59,228 +59,59 @@ export const UNREADABLE_SUMMARY: Readonly<Record<PdfEmptyReason, string>> = {
 };
 
 /** Constant metadata per flag code. Summaries are fixed English constants, never document text. */
-export const FLAG_CATALOG: Readonly<Record<PdfReviewFlagCode, CatalogEntry>> = {
-  input_unreadable: {
-    severity: "high",
-    category: "unreadable",
-    summary: "Input could not be read as a valid PDF document.",
-    suggestedAction: "human_review",
-  },
-  output_truncated: {
-    severity: "high",
-    category: "truncation",
-    summary: "Extracted text was cut short by maxOutputChars.",
-    suggestedAction: "increase_budget",
-  },
-  embedded_image: {
-    severity: "warn",
-    category: "unextracted-content",
-    summary: "Page contains embedded image media whose visual content is not extracted as text.",
-    suggestedAction: "vision_pass",
-  },
-  embedded_object: {
-    severity: "high",
-    category: "unextracted-content",
-    summary: "Document contains embedded files or objects whose contents are not extracted.",
-    suggestedAction: "human_review",
-  },
-  low_text_for_size: {
-    severity: "high",
-    category: "unextracted-content",
-    summary: "Document produced very little text relative to its size or image content.",
-    suggestedAction: "vision_pass",
-  },
-  review_scan_incomplete: {
-    severity: "warn",
-    category: "truncation",
-    summary: "Review scan did not complete for all pages.",
-    suggestedAction: "human_review",
-  },
-  scanned_page: {
-    severity: "high",
-    category: "unextracted-content",
-    summary: "Page appears to be scanned with little or no native text and OCR was not run.",
-    suggestedAction: "vision_pass",
-  },
-  scanned_page_ocrd: {
-    severity: "warn",
-    category: "anomaly",
-    summary: "Scanned page was read via local OCR rather than native PDF text.",
-    suggestedAction: "human_review",
-  },
-  image_region_text_possible: {
-    severity: "warn",
-    category: "unextracted-content",
-    summary: "Native page contains an uncovered image region large enough to hold text.",
-    suggestedAction: "vision_pass",
-  },
-  vector_text_page: {
-    severity: "high",
-    category: "unextracted-content",
-    summary: "Page has many vector paths with minimal text and may contain outlined text.",
-    suggestedAction: "vision_pass",
-  },
-  ocr_text_layer_unverified: {
-    severity: "warn",
-    category: "anomaly",
-    summary: "Page contains a hidden OCR text layer that was not independently verified.",
-    suggestedAction: "vision_pass",
-  },
-  ocr_text_layer_mismatch: {
-    severity: "high",
-    category: "anomaly",
-    summary: "Hidden PDF OCR layer disagrees with local OCR on an amount token.",
-    suggestedAction: "human_review",
-  },
-  ocr_low_confidence: {
-    severity: "warn",
-    category: "anomaly",
-    summary: "Local OCR line confidence fell below the review threshold.",
-    suggestedAction: "vision_pass",
-  },
-  ocr_low_confidence_amount: {
-    severity: "high",
-    category: "anomaly",
-    summary: "An amount token read by OCR fell below the high-confidence threshold.",
-    suggestedAction: "human_review",
-  },
-  ocr_unavailable: {
-    severity: "warn",
-    category: "unextracted-content",
-    summary: "Local OCR was needed for one or more pages but no offline OCR adapter was available.",
-    suggestedAction: "vision_pass",
-  },
-  unmapped_glyphs: {
-    severity: "warn",
-    category: "unreadable",
-    summary: "Extracted text contains replacement, private-use or control characters indicating missing glyph maps.",
-    suggestedAction: "vision_pass",
-  },
-  suspected_garbled_text: {
-    severity: "warn",
-    category: "anomaly",
-    summary: "Extracted text shows statistical patterns of garbled or mis-encoded characters.",
-    suggestedAction: "vision_pass",
-  },
-  invisible_text: {
-    severity: "warn",
-    category: "hidden-content",
-    summary: "Page contains invisible text drawn with PDF rendering mode 3 or 7.",
-    suggestedAction: "include_hidden",
-  },
-  page_rotated: {
-    severity: "info",
-    category: "structure",
-    summary: "Page has a non-zero PDF rotation attribute normalized into display coordinates.",
-    suggestedAction: "none",
-  },
-  page_skewed: {
-    severity: "info",
-    category: "structure",
-    summary: "Scanned page shows skew angle above one degree.",
-    suggestedAction: "none",
-  },
-  vertical_text: {
-    severity: "info",
-    category: "structure",
-    summary: "Page contains vertical top-to-bottom text runs.",
-    suggestedAction: "none",
-  },
-  multi_column_layout: {
-    severity: "info",
-    category: "structure",
-    summary: "Page layout was split into columns so reading order is inferred.",
-    suggestedAction: "none",
-  },
-  table_structure_uncertain: {
-    severity: "warn",
-    category: "structure",
-    summary: "Detected tabular region has unstable column boundaries.",
-    suggestedAction: "human_review",
-  },
-  acroform_present: {
-    severity: "info",
-    category: "structure",
-    summary: "Document contains interactive AcroForm fields.",
-    suggestedAction: "none",
-  },
-  xfa_form: {
-    severity: "high",
-    category: "unextracted-content",
-    summary: "Document contains an XFA form whose XML content is not executed or rendered.",
-    suggestedAction: "human_review",
-  },
-  annotation_text_not_extracted: {
-    severity: "info",
-    category: "unextracted-content",
-    summary: "Page contains text or stamp annotations whose contents are not included in body text.",
-    suggestedAction: "none",
-  },
-  embedded_file: {
-    severity: "warn",
-    category: "unextracted-content",
-    summary: "Document contains embedded file attachments whose contents are not extracted.",
-    suggestedAction: "human_review",
-  },
-  javascript_present: {
-    severity: "warn",
-    category: "anomaly",
-    summary: "Document declares JavaScript actions (disabled and never executed).",
-    suggestedAction: "human_review",
-  },
-  launch_action_present: {
-    severity: "warn",
-    category: "anomaly",
-    summary: "Document contains a Launch action or non-web unsafe URL target (never executed).",
-    suggestedAction: "human_review",
-  },
-  incremental_updates: {
-    severity: "info",
-    category: "revisions",
-    summary: "PDF contains multiple EOF/xref sections indicating incremental updates.",
-    suggestedAction: "none",
-  },
-  digital_signature_present: {
-    severity: "info",
-    category: "revisions",
-    summary: "Document contains digital signature fields (not cryptographically verified).",
-    suggestedAction: "none",
-  },
-  encrypted_permissions_only: {
-    severity: "info",
-    category: "unreadable",
-    summary: "PDF is encrypted with an owner password only and opened with an empty user password.",
-    suggestedAction: "none",
-  },
-  page_limit_reached: {
-    severity: "high",
-    category: "truncation",
-    summary: "Extraction stopped because the document page count exceeded maxPages.",
-    suggestedAction: "increase_budget",
-  },
-  page_skipped: {
-    severity: "high",
-    category: "unreadable",
-    summary: "One or more pages failed to parse or timed out and were skipped.",
-    suggestedAction: "human_review",
-  },
-  budget_exceeded: {
-    severity: "high",
-    category: "truncation",
-    summary: "Extraction exceeded the configured wall-clock time or memory limit.",
-    suggestedAction: "increase_budget",
-  },
-  parser_crashed: {
-    severity: "high",
-    category: "unreadable",
-    summary: "The isolated PDF parser child process terminated unexpectedly.",
-    suggestedAction: "human_review",
-  },
-  render_downscaled: {
-    severity: "info",
-    category: "structure",
-    summary: "Page render DPI was lowered to stay within the maximum pixel cap.",
-    suggestedAction: "none",
-  },
-};
+const FLAG_ROWS: readonly string[] = [
+  "input_unreadable|high|unreadable|human_review|Input could not be read as a valid PDF document.",
+  "unmapped_glyphs|warn|unreadable|vision_pass|Extracted text contains replacement, private-use or control characters indicating missing glyph maps.",
+  "encrypted_permissions_only|info|unreadable|none|PDF is encrypted with an owner password only and opened with an empty user password.",
+  "page_skipped|high|unreadable|human_review|One or more pages failed to parse or timed out and were skipped.",
+  "parser_crashed|high|unreadable|human_review|The isolated PDF parser child process terminated unexpectedly.",
+  "output_truncated|high|truncation|increase_budget|Extracted text was cut short by maxOutputChars.",
+  "review_scan_incomplete|warn|truncation|human_review|Review scan did not complete for all pages.",
+  "page_limit_reached|high|truncation|increase_budget|Extraction stopped because the document page count exceeded maxPages.",
+  "budget_exceeded|high|truncation|increase_budget|Extraction exceeded the configured wall-clock time or memory limit.",
+  "embedded_image|warn|unextracted-content|vision_pass|Page contains embedded image media whose visual content is not extracted as text.",
+  "embedded_object|high|unextracted-content|human_review|Document contains embedded files or objects whose contents are not extracted.",
+  "low_text_for_size|high|unextracted-content|vision_pass|Document produced very little text relative to its size or image content.",
+  "scanned_page|high|unextracted-content|vision_pass|Page appears to be scanned with little or no native text and OCR was not run.",
+  "image_region_text_possible|warn|unextracted-content|vision_pass|Native page contains an uncovered image region large enough to hold text.",
+  "vector_text_page|high|unextracted-content|vision_pass|Page has many vector paths with minimal text and may contain outlined text.",
+  "ocr_unavailable|warn|unextracted-content|vision_pass|Local OCR was needed for one or more pages but no offline OCR adapter was available.",
+  "xfa_form|high|unextracted-content|human_review|Document contains an XFA form whose XML content is not executed or rendered.",
+  "annotation_text_not_extracted|info|unextracted-content|none|Page contains text or stamp annotations whose contents are not included in body text.",
+  "embedded_file|warn|unextracted-content|human_review|Document contains embedded file attachments whose contents are not extracted.",
+  "scanned_page_ocrd|warn|anomaly|human_review|Scanned page was read via local OCR rather than native PDF text.",
+  "ocr_text_layer_unverified|warn|anomaly|vision_pass|Page contains a hidden OCR text layer that was not independently verified.",
+  "ocr_text_layer_mismatch|high|anomaly|human_review|Hidden PDF OCR layer disagrees with local OCR on an amount token.",
+  "ocr_low_confidence|warn|anomaly|vision_pass|Local OCR line confidence fell below the review threshold.",
+  "ocr_low_confidence_amount|high|anomaly|human_review|An amount token read by OCR fell below the high-confidence threshold.",
+  "suspected_garbled_text|warn|anomaly|vision_pass|Extracted text shows statistical patterns of garbled or mis-encoded characters.",
+  "javascript_present|warn|anomaly|human_review|Document declares JavaScript actions (disabled and never executed).",
+  "launch_action_present|warn|anomaly|human_review|Document contains a Launch action or non-web unsafe URL target (never executed).",
+  "invisible_text|warn|hidden-content|include_hidden|Page contains invisible text drawn with PDF rendering mode 3 or 7.",
+  "page_rotated|info|structure|none|Page has a non-zero PDF rotation attribute normalized into display coordinates.",
+  "page_skewed|info|structure|none|Scanned page shows skew angle above one degree.",
+  "vertical_text|info|structure|none|Page contains vertical top-to-bottom text runs.",
+  "multi_column_layout|info|structure|none|Page layout was split into columns so reading order is inferred.",
+  "table_structure_uncertain|warn|structure|human_review|Detected tabular region has unstable column boundaries.",
+  "acroform_present|info|structure|none|Document contains interactive AcroForm fields.",
+  "render_downscaled|info|structure|none|Page render DPI was lowered to stay within the maximum pixel cap.",
+  "incremental_updates|info|revisions|none|PDF contains multiple EOF/xref sections indicating incremental updates.",
+  "digital_signature_present|info|revisions|none|Document contains digital signature fields (not cryptographically verified).",
+];
 
+function buildFlagCatalog(): Readonly<Record<PdfReviewFlagCode, CatalogEntry>> {
+  const out: Record<string, CatalogEntry> = {};
+  for (const row of FLAG_ROWS) {
+    const [code = "", severity = "warn", category = "anomaly", suggestedAction = "human_review", summary = ""] = row.split("|");
+    out[code] = {
+      severity: severity as CatalogEntry["severity"],
+      category: category as CatalogEntry["category"],
+      suggestedAction: suggestedAction as CatalogEntry["suggestedAction"],
+      summary,
+    };
+  }
+  return out as Readonly<Record<PdfReviewFlagCode, CatalogEntry>>;
+}
+
+/** Constant metadata per flag code. Summaries are fixed English constants, never document text. */
+export const FLAG_CATALOG: Readonly<Record<PdfReviewFlagCode, CatalogEntry>> = buildFlagCatalog();

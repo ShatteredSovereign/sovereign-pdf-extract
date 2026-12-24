@@ -89,8 +89,8 @@ function buildSerializableOptions(options: PdfExtractOptions): SandboxRequest["o
 interface SandboxSession {
   settled: boolean;
   failureReason: "budget_exceeded" | "parser_crashed" | null;
-  readonly timer: ReturnType<typeof setTimeout>;
-  readonly rssTimer: ReturnType<typeof setInterval>;
+  timer?: ReturnType<typeof setTimeout>;
+  rssTimer?: ReturnType<typeof setInterval>;
   readonly finish: (extraction: PdfExtraction) => void;
 }
 
@@ -113,8 +113,7 @@ function startSandboxSession(
   const session: SandboxSession = {
     settled: false,
     failureReason: null,
-    timer: undefined as unknown as ReturnType<typeof setTimeout>,
-    rssTimer: undefined as unknown as ReturnType<typeof setInterval>,
+
     finish: (extraction: PdfExtraction): void => {
       if (session.settled) return;
       session.settled = true;
@@ -131,8 +130,8 @@ function startSandboxSession(
     session.finish(buildSandboxFailure(inputBytes, "budget_exceeded", options));
   };
 
-  (session as { timer: ReturnType<typeof setTimeout> }).timer = setTimeout(killForBudget, timeoutMs);
-  (session as { rssTimer: ReturnType<typeof setInterval> }).rssTimer = setInterval(() => {
+  session.timer = setTimeout(killForBudget, timeoutMs);
+  session.rssTimer = setInterval(() => {
     pollChildRss(child.pid, maxRssBytes, killForBudget);
   }, RSS_POLL_MS);
 
@@ -140,7 +139,9 @@ function startSandboxSession(
 }
 
 function isOomExit(code: number | null, signal: NodeJS.Signals | null): boolean {
-  return signal === "SIGABRT" || signal === "SIGKILL" || code === 134 || code === 137;
+  const EXIT_SIGABRT = 134;
+  const EXIT_SIGKILL = 137;
+  return signal === "SIGABRT" || signal === "SIGKILL" || code === EXIT_SIGABRT || code === EXIT_SIGKILL;
 }
 
 function isSandboxResponse(msg: unknown): msg is SandboxResponse {

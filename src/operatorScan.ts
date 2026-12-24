@@ -63,19 +63,26 @@ interface GraphicsState {
   fontSize: number;
 }
 
+function copyMatrix6(m: Matrix6): Matrix6 {
+  return [m[0], m[1], m[2], m[3], m[4], m[5]];
+}
+
 function cloneState(s: GraphicsState): GraphicsState {
   return {
-    ctm: [...s.ctm] as unknown as Matrix6,
+    ctm: copyMatrix6(s.ctm),
     textRenderingMode: s.textRenderingMode,
-    textMatrix: [...s.textMatrix] as unknown as Matrix6,
+    textMatrix: copyMatrix6(s.textMatrix),
     fontSize: s.fontSize,
   };
 }
 
+function isNumericTypedArray(raw: ArrayBufferView): raw is Float64Array | Float32Array | Int32Array | Uint32Array | Int16Array | Uint16Array | Int8Array | Uint8Array {
+  return ArrayBuffer.isView(raw) && !(raw instanceof DataView) && "length" in raw;
+}
+
 function viewSixNumbers(raw: ArrayBufferView): readonly number[] | null {
-  if (!("length" in raw)) return null;
-  const arr = Array.from(raw as unknown as ArrayLike<number>);
-  return arr.length >= 6 ? arr.slice(0, 6) : null;
+  if (!isNumericTypedArray(raw) || raw.length < 6) return null;
+  return Array.from(raw.subarray(0, 6));
 }
 
 function arraySixNumbers(raw: readonly unknown[]): readonly number[] | null {
@@ -93,7 +100,8 @@ function extractSixNumbers(raw: unknown): readonly number[] | null {
 function asMatrix6(arg: unknown): Matrix6 | null {
   const nums = extractSixNumbers(arg);
   if (nums === null || nums.length < 6 || !nums.every(Number.isFinite)) return null;
-  return nums as unknown as Matrix6;
+  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = nums;
+  return [a, b, c, d, e, f];
 }
 
 function estimateInlineImageBytes(op: number, args: unknown): number {
@@ -120,7 +128,10 @@ function computeInvisibleRegion(
 ): BBox {
   const combined = multiplyMatrix(vpTransform, multiplyMatrix(state.ctm, state.textMatrix));
   const h = Math.max(4, Math.abs(state.fontSize));
-  return rectToDisplayBBox(combined, [0, -h * 0.2, h * 20, h * 1.2], { width: pageWidth, height: pageHeight });
+  const DESCENDER_RATIO = 0.2;
+  const ESTIMATED_RUN_WIDTH_EM = 20;
+  const ASCENDER_RATIO = 1.2;
+  return rectToDisplayBBox(combined, [0, -h * DESCENDER_RATIO, h * ESTIMATED_RUN_WIDTH_EM, h * ASCENDER_RATIO], { width: pageWidth, height: pageHeight });
 }
 
 function computeUnionAreaRatio(images: readonly PdfImageRegion[], pageArea: number): number {
@@ -130,7 +141,8 @@ function computeUnionAreaRatio(images: readonly PdfImageRegion[], pageArea: numb
   for (const img of images) {
     sum += img.areaRatio;
   }
-  return Math.min(1, Math.round(sum * 10000) / 10000);
+  const AREA_RATIO_SCALE = 10_000;
+  return Math.min(1, Math.round(sum * AREA_RATIO_SCALE) / AREA_RATIO_SCALE);
 }
 
 function applyMoveText(args: readonly unknown[], state: GraphicsState): void {

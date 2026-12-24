@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+/**
+ * Standalone feedback CLI entrypoint.
+ *
+ * @packageDocumentation
+ */
 import { readFileSync } from "node:fs";
 import { cliMain } from "./cliMain.js";
 import { realProcess } from "./feedbackSystem.js";
