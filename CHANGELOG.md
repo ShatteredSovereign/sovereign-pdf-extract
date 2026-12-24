@@ -4,6 +4,10 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/demo.gif` regenerated from a live run after 0.1.1 reached npm, so the `check-update` step shows `sovereign-pdf-extract 0.1.1 is up to date.`. The README alt text describes the new `/Rotate 90` and benchmark sections.
+
 ## [0.1.1] - 2026-12-23
 
 ### Fixed
