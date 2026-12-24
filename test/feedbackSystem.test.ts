@@ -206,7 +206,7 @@ describe("feedbackMain", () => {
     writeFileSync(logFile, "trace at /home/someone/app.js");
     const { spawn, calls } = fakeSpawn({ code: 0 });
     const p = proc(new PassThrough(), spawn);
-    const code = await feedbackMain(["--bug", "--title", "T", "--message", "M", "--error-file", logFile, "--out", outFile], { name: "pkg-x", version: "9.9.9" }, "npx pkg-x", "Tool 1.0", p.proc);
+    const code = await feedbackMain(["--bug", "--title", "T", "--message", "M", "--error-file", logFile, "--out", outFile], { name: "pkg-x", version: "9.9.9", editor: "Tool 1.0" }, "npx pkg-x", p.proc);
     expect(code).toBe(0);
     expect(p.out.text).toContain("pkg-x@9.9.9");
     expect(p.out.text).toContain("trace at ~/app.js");
@@ -229,7 +229,7 @@ describe("feedbackMain", () => {
     expect(() => readFileStart(join(dir, "missing.log"))).toThrow();
     const outFile = join(dir, "report.md");
     const p = proc(new PassThrough(), fakeSpawn({ code: 0 }).spawn);
-    const code = await feedbackMain(["--bug", "--title", "T", "--message", "M", "--error-file", big, "--out", outFile, "--no-open"], { name: "pkg-x", version: "1" }, "pkg-x", undefined, p.proc);
+    const code = await feedbackMain(["--bug", "--title", "T", "--message", "M", "--error-file", big, "--out", outFile, "--no-open"], { name: "pkg-x", version: "1" }, "pkg-x", p.proc);
     expect(code).toBe(0);
     const report = readFileSync(outFile, "utf8");
     expect(report).toContain("Z".repeat(1000));
@@ -269,7 +269,7 @@ describe("feedbackMain", () => {
   it("goes through gh with its own spawn", async () => {
     const { spawn, calls } = fakeSpawn({ code: 0, stdout: "https://github.com/x/pkg-x/issues/2" });
     const p = proc(new PassThrough(), spawn);
-    const code = await feedbackMain(["--bug", "--title", "T", "--message", "M", "--gh", "--yes"], { name: "pkg-x", version: "1" }, "pkg-x", undefined, p.proc);
+    const code = await feedbackMain(["--bug", "--title", "T", "--message", "M", "--gh", "--yes"], { name: "pkg-x", version: "1" }, "pkg-x", p.proc);
     expect(code).toBe(0);
     expect(calls.map((c) => c.command)).toEqual(["gh", "gh"]);
     expect(p.out.text).toContain("Created: https://github.com/x/pkg-x/issues/2");
@@ -277,7 +277,7 @@ describe("feedbackMain", () => {
 
   it("returns the usage error code for a bad option", async () => {
     const p = proc(new PassThrough(), fakeSpawn({ code: 0 }).spawn);
-    expect(await feedbackMain(["--nope"], { name: "p", version: "1" }, "p", undefined, p.proc)).toBe(2);
+    expect(await feedbackMain(["--nope"], { name: "p", version: "1" }, "p", p.proc)).toBe(2);
     expect(p.err.text).toContain("Unknown option");
   });
 

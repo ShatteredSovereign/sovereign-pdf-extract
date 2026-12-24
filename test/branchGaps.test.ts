@@ -165,7 +165,7 @@ describe("geometry and page-spec edges", () => {
     expect(bboxesOverlap([0, 0, 10, 10], [20, 20, 30, 30])).toBe(false);
     expect(bboxesOverlap([0, 0, 10, 10], [5, 5, 15, 15])).toBe(true);
     expect(unionBBoxes([[5, 5, 10, 10], [0, 8, 7, 20]])).toEqual([0, 5, 10, 20]);
-    const rotated = rectToDisplayBBox([0, 1, -1, 0, 792, 0], 10, 20, 30, 40, 792, 612);
+    const rotated = rectToDisplayBBox([0, 1, -1, 0, 792, 0], [10, 20, 30, 40], { width: 792, height: 612 });
     expect(rotated[0]).toBeLessThan(rotated[2]);
     expect(rotated[1]).toBeLessThan(rotated[3]);
   });
@@ -197,7 +197,7 @@ describe("terminal sanitizing", () => {
 
 describe("layout construction from synthetic text items", () => {
   it("returns an empty layout for pages with no usable text items", () => {
-    const layout = buildPageLayout([{ type: "beginMarkedContent" }, null, { str: "   ", transform: [1, 0, 0, 1, 0, 0] }], FLIP_Y, 612, 792, []);
+    const layout = buildPageLayout([{ type: "beginMarkedContent" }, null, { str: "   ", transform: [1, 0, 0, 1, 0, 0] }], FLIP_Y, { width: 612, height: 792 }, []);
     expect(layout.lines).toEqual([]);
     expect(layout.tables).toEqual([]);
     expect(layout.isMultiColumn).toBe(false);
@@ -209,7 +209,7 @@ describe("layout construction from synthetic text items", () => {
       { str: "Vertical", dir: "ttb", transform: [0, 10, -10, 0, 500, 600], width: 10, height: 60 },
       { str: "", dir: "ltr", transform: [], width: 0, height: 0 },
     ];
-    const layout = buildPageLayout(items, FLIP_Y, 612, 792, []);
+    const layout = buildPageLayout(items, FLIP_Y, { width: 612, height: 792 }, []);
     expect(layout.hasVerticalText).toBe(true);
     expect(layout.lines.map((l) => l.text).sort()).toEqual(["Scaled", "Vertical"]);
     const scaled = layout.lines.find((l) => l.text === "Scaled")!;
@@ -226,7 +226,7 @@ describe("layout construction from synthetic text items", () => {
       { str: "Tight", dir: "ltr", transform: [12, 0, 0, 12, 50, 680], width: 30, height: 12 },
       { str: "Next", dir: "ltr", transform: [12, 0, 0, 12, 80.5, 680], width: 25, height: 12 },
     ];
-    const layout = buildPageLayout(items, FLIP_Y, 612, 792, []);
+    const layout = buildPageLayout(items, FLIP_Y, { width: 612, height: 792 }, []);
     expect(layout.lines[0]!.text).toBe("Hello World there\tFar");
     expect(layout.lines[1]!.text).toBe("TightNext");
   });
@@ -237,7 +237,7 @@ describe("layout construction from synthetic text items", () => {
       { str: "Shadow attack text", dir: "ltr", transform: [12, 0, 0, 12, 50, 650], width: 100, height: 12 },
     ];
     // Display y for baseline 650 is 792-650 = 142; cover that band.
-    const layout = buildPageLayout(items, FLIP_Y, 612, 792, [[40, 125, 200, 150]]);
+    const layout = buildPageLayout(items, FLIP_Y, { width: 612, height: 792 }, [[40, 125, 200, 150]]);
     const shadow = layout.lines.find((l) => l.text === "Shadow attack text")!;
     expect(shadow.invisible).toBe(true);
     expect(layout.lines.find((l) => l.text === "Visible line")!.invisible).toBeUndefined();
@@ -253,7 +253,7 @@ describe("layout construction from synthetic text items", () => {
       ...row(660, [["C", 50], ["7.00", 300], ["8.00", 450]]),
       ...row(640, [["D", 50], ["9.00", 150], ["9.50", 230], ["9.75", 310], ["9.90", 380], ["9.99", 450]]),
     ];
-    const layout = buildPageLayout(items, FLIP_Y, 612, 792, []);
+    const layout = buildPageLayout(items, FLIP_Y, { width: 612, height: 792 }, []);
     expect(layout.tables.length).toBe(1);
     expect(layout.tableStructureUncertain).toBe(true);
   });
@@ -423,9 +423,7 @@ describe("OCR line conversion and merge edge cases", () => {
       ],
       0,
       [0, 0, 612, 792],
-      612,
-      792,
-      1,
+      { width: 612, height: 792, startLineNumber: 1 },
     );
     expect(lines.map((l) => l.text)).toEqual(["Total", "Blank words only"]);
     expect(lines[0]!.line).toBe(1);

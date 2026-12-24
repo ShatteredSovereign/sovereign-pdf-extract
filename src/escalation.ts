@@ -59,6 +59,22 @@ export function buildEscalationItems(
   return items;
 }
 
+async function rasterizeCropItem(
+  item: EscalationItem,
+  cfg: { readonly pdfBytes: Uint8Array; readonly rasterizer: PdfPageRasterizer; readonly dpi: number; readonly maxRenderPixels: number; readonly password?: string },
+): Promise<void> {
+  try {
+    const renderArgs: Parameters<typeof cfg.rasterizer.renderPage>[0] = {
+      pdfBytes: cfg.pdfBytes, page: item.page, dpi: cfg.dpi, maxRenderPixels: cfg.maxRenderPixels, crop: item.bbox,
+      ...(cfg.password !== undefined ? { password: cfg.password } : {}),
+    };
+    const rendered = await cfg.rasterizer.renderPage(renderArgs);
+    item.crop = { png: rendered.png, dpi: rendered.dpi };
+  } catch {
+    // Keep item without PNG bytes if rasterization fails.
+  }
+}
+
 /** Render PNG crops for escalation items when a rasterizer is available. */
 export async function renderEscalationCrops(input: {
   readonly items: readonly EscalationItem[];
@@ -70,26 +86,13 @@ export async function renderEscalationCrops(input: {
   readonly password?: string;
 }): Promise<void> {
   const { items, pdfBytes, isStandaloneImage, rasterizer, dpi, maxRenderPixels, password } = input;
+  if (isStandaloneImage) {
+    for (const item of items) item.crop = { png: pdfBytes, dpi };
+    return;
+  }
+  if (rasterizer === undefined) return;
   for (const item of items) {
-    if (isStandaloneImage) {
-      item.crop = { png: pdfBytes, dpi };
-      continue;
-    }
-    if (rasterizer === undefined) continue;
-    try {
-      const renderArgs: Parameters<typeof rasterizer.renderPage>[0] = {
-        pdfBytes,
-        page: item.page,
-        dpi,
-        maxRenderPixels,
-        crop: item.bbox,
-      };
-      if (password !== undefined) renderArgs.password = password;
-      const rendered = await rasterizer.renderPage(renderArgs);
-      item.crop = { png: rendered.png, dpi: rendered.dpi };
-    } catch {
-      // Keep item without PNG bytes if rasterization fails.
-    }
+    await rasterizeCropItem(item, { pdfBytes, rasterizer, dpi, maxRenderPixels, ...(password !== undefined ? { password } : {}) });
   }
 }
 
@@ -144,17 +147,17 @@ export async function runEscalationCallback(
   }
 }
 
+function isEnoent(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT";
+}
+
 async function assertNotSymlink(targetPath: string): Promise<void> {
-  try {
-    const st = await lstat(targetPath);
-    if (st.isSymbolicLink()) {
-      throw new Error(`Refusing to write through symlink: ${targetPath}`);
-    }
-  } catch (err: unknown) {
-    if (typeof err === "object" && err !== null && "code" in err) {
-      if (err.code === "ENOENT") return;
-    }
+  const st = await lstat(targetPath).catch((err: unknown) => {
+    if (isEnoent(err)) return null;
     throw err;
+  });
+  if (st?.isSymbolicLink() === true) {
+    throw new Error(`Refusing to write escalation artifact through symlink: ${targetPath}`);
   }
 }
 
@@ -163,6 +166,30 @@ async function assertNotSymlink(targetPath: string): Promise<void> {
  *
  * Writes only `manifest.json` and `<16-hex-id>.png` files; refuses to follow symlinks.
  */
+async function writeCropFile(outputDir: string, item: EscalationItem): Promise<string | undefined> {
+  if (item.crop?.png === undefined || item.crop.png.byteLength === 0) return undefined;
+  const filename = `${item.id}.png`;
+  const fullPath = join(outputDir, filename);
+  await assertNotSymlink(fullPath);
+  await writeFile(fullPath, item.crop.png);
+  item.crop = { path: filename, dpi: item.crop.dpi };
+  return filename;
+}
+
+async function exportSingleEscalation(outputDir: string, item: EscalationItem): Promise<Record<string, unknown>> {
+  if (!HEX_16_RE.test(item.id)) throw new Error(`Invalid escalation ID: ${item.id}`);
+  const cropPath = await writeCropFile(outputDir, item);
+  const entry: Record<string, unknown> = {
+    id: item.id, page: item.page, bbox: item.bbox, code: item.code,
+    tier: item.tier, text: item.text, suggestedAction: item.suggestedAction,
+  };
+  if (item.ocrConfidence !== undefined) entry["ocrConfidence"] = item.ocrConfidence;
+  if (cropPath !== undefined) entry["crop"] = { path: cropPath, dpi: item.crop?.dpi ?? 300 };
+  if (item.resolution !== undefined) entry["resolution"] = item.resolution;
+  return entry;
+}
+
+/** Export Tier 3 escalation artifacts and manifest.json into a target directory. */
 export async function exportEscalationsToDir(
   outputDir: string,
   items: readonly EscalationItem[],
@@ -173,31 +200,7 @@ export async function exportEscalationsToDir(
 
   const manifestItems: Array<Record<string, unknown>> = [];
   for (const item of items) {
-    if (!HEX_16_RE.test(item.id)) {
-      throw new Error(`Invalid escalation ID: ${item.id}`);
-    }
-    let cropPath: string | undefined;
-    if (item.crop?.png !== undefined && item.crop.png.byteLength > 0) {
-      const filename = `${item.id}.png`;
-      const fullPath = join(outputDir, filename);
-      await assertNotSymlink(fullPath);
-      await writeFile(fullPath, item.crop.png);
-      cropPath = filename;
-      item.crop = { path: filename, dpi: item.crop.dpi };
-    }
-    const entry: Record<string, unknown> = {
-      id: item.id,
-      page: item.page,
-      bbox: item.bbox,
-      code: item.code,
-      tier: item.tier,
-      text: item.text,
-      suggestedAction: item.suggestedAction,
-    };
-    if (item.ocrConfidence !== undefined) entry["ocrConfidence"] = item.ocrConfidence;
-    if (cropPath !== undefined) entry["crop"] = { path: cropPath, dpi: item.crop?.dpi ?? 300 };
-    if (item.resolution !== undefined) entry["resolution"] = item.resolution;
-    manifestItems.push(entry);
+    manifestItems.push(await exportSingleEscalation(outputDir, item));
   }
 
   const manifestPath = join(outputDir, "manifest.json");

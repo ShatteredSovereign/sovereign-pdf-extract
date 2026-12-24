@@ -43,8 +43,6 @@ function serializeExtraction(result: PdfExtraction): PdfExtraction {
   return result;
 }
 
-/** Exit code used when the worker stops itself for exceeding its memory budget (same as 128 + SIGKILL). */
-const BUDGET_EXIT_CODE = 137;
 /** How often the worker checks its own resident memory, in ms. */
 const SELF_RSS_POLL_MS = 50;
 
@@ -62,7 +60,9 @@ function startSelfMemoryWatchdog(memoryMb: number | undefined): void {
   const maxRssBytes = Math.max(32, memoryMb ?? DEFAULT_PDF_LIMITS.memoryMb) * 1024 * 1024;
   const timer = setInterval(() => {
     if (process.memoryUsage().rss > maxRssBytes) {
-      process.exit(BUDGET_EXIT_CODE);
+      // abort() raises SIGABRT on every OS; the parent maps SIGABRT/134 to budget_exceeded.
+      // process.kill(pid, "SIGKILL") is not reported as SIGKILL on Windows.
+      process.abort();
     }
   }, SELF_RSS_POLL_MS);
   timer.unref();
@@ -89,28 +89,37 @@ async function sendResponse(response: SandboxResponse): Promise<void> {
   });
 }
 
-async function handleRequest(req: SandboxRequest): Promise<void> {
-  let adapter: OcrAdapter | undefined;
-  startSelfMemoryWatchdog(req.options.limits?.memoryMb);
+async function runWorkerExtraction(
+  req: SandboxRequest,
+  adapter: OcrAdapter | undefined,
+): Promise<SandboxResponse> {
   try {
     const bytes = new Uint8Array(Buffer.from(req.bytesBase64, "base64"));
-    const opts: PdfExtractOptions = { ...req.options, isolate: false };
-    if (req.options.ocrModuleSpecifier !== undefined) {
-      adapter = await loadOptionalOcrAdapter(req.options.ocrModuleSpecifier);
-      if (adapter !== undefined) opts.ocr = adapter;
-    }
+    const opts: PdfExtractOptions = { ...req.options, isolate: false, ...(adapter !== undefined ? { ocr: adapter } : {}) };
     const result = await extractPdfInProcess(bytes, opts);
-    const response: SandboxResponse = { ok: true, result: serializeExtraction(result) };
-    await sendResponse(response);
+    return { ok: true, result: serializeExtraction(result) };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    const response: SandboxResponse = { ok: false, message };
-    await sendResponse(response);
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+async function cleanupWorker(adapter: OcrAdapter | undefined): Promise<void> {
+  if (adapter?.dispose !== undefined) await adapter.dispose().catch(() => undefined);
+  process.exitCode = 0;
+  if (typeof process.disconnect === "function") process.disconnect();
+}
+
+async function handleRequest(req: SandboxRequest): Promise<void> {
+  startSelfMemoryWatchdog(req.options.limits?.memoryMb);
+  let adapter: OcrAdapter | undefined;
+  try {
+    const spec = req.options.ocrModuleSpecifier;
+    adapter = spec !== undefined ? await loadOptionalOcrAdapter(spec) : undefined;
+    await sendResponse(await runWorkerExtraction(req, adapter));
+  } catch (err: unknown) {
+    await sendResponse({ ok: false, message: err instanceof Error ? err.message : String(err) });
   } finally {
-    if (adapter?.dispose !== undefined) {
-      await adapter.dispose().catch(() => undefined);
-    }
-    process.exit(0);
+    await cleanupWorker(adapter);
   }
 }
 

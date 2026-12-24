@@ -231,7 +231,7 @@ const fakeProc = {
 async function topLevel(argv: string[], facts: TerminalFacts): Promise<{ out: string[]; err: string[]; code: number }> {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await cliMain(argv, pkg, { out: (t) => out.push(t), err: (t) => err.push(t) }, fakeProc, {}, () => facts);
+  const code = await cliMain(argv, pkg, { out: (t) => out.push(t), err: (t) => err.push(t) }, { proc: fakeProc, terminal: () => facts });
   return { out, err, code };
 }
 

@@ -69,20 +69,16 @@ function countUnmappedInString(str: string): number {
   return count;
 }
 
+function isSymbolOnlyToken(token: string): boolean {
+  return token.length >= 4 && !/[A-Za-z0-9]/.test(token);
+}
+
 function detectGarbledText(lines: readonly PdfLine[], totalNonWs: number): boolean {
   if (totalNonWs < 30) return false;
-  let symbolOnlyTokens = 0;
-  let totalTokens = 0;
-  for (const line of lines) {
-    const tokens = line.text.split(/[\s\t]+/).filter((t) => t.length > 0);
-    for (const token of tokens) {
-      totalTokens += 1;
-      if (token.length >= 4 && !/[A-Za-z0-9]/.test(token)) {
-        symbolOnlyTokens += 1;
-      }
-    }
-  }
-  return totalTokens >= 10 && symbolOnlyTokens / totalTokens > 0.4;
+  const tokens = lines.flatMap((l) => l.text.split(/[\s\t]+/)).filter((t) => t.length > 0);
+  if (tokens.length < 10) return false;
+  const symbolOnly = tokens.filter(isSymbolOnlyToken).length;
+  return symbolOnly / tokens.length > 0.4;
 }
 
 /** Analyze extracted page lines for missing ToUnicode maps and garbled text. */
@@ -148,6 +144,11 @@ export function classifyPage(input: {
   return { kind, nonWhitespaceChars, quality, uncoveredImages, needsOcr };
 }
 
+function isOcrLayerPage(imageAreaRatio: number, nonWhitespaceChars: number, invisibleChars: number): boolean {
+  if (nonWhitespaceChars <= 0 || imageAreaRatio < CLASSIFIER_THRESHOLDS.scannedImageAreaRatio) return false;
+  return invisibleChars / nonWhitespaceChars >= CLASSIFIER_THRESHOLDS.ocrLayerInvisibleRatio;
+}
+
 function pickPageKind(input: {
   readonly nonWhitespaceChars: number;
   readonly imageAreaRatio: number;
@@ -156,18 +157,8 @@ function pickPageKind(input: {
   readonly uncoveredCount: number;
 }): PdfPageKind {
   const { nonWhitespaceChars, imageAreaRatio, vectorCount, invisibleChars, uncoveredCount } = input;
-  const invisibleRatio = nonWhitespaceChars > 0 ? invisibleChars / nonWhitespaceChars : 0;
-  if (
-    imageAreaRatio >= CLASSIFIER_THRESHOLDS.scannedImageAreaRatio &&
-    nonWhitespaceChars > 0 &&
-    invisibleRatio >= CLASSIFIER_THRESHOLDS.ocrLayerInvisibleRatio
-  ) {
-    return "ocr_layer";
-  }
-  if (nonWhitespaceChars >= CLASSIFIER_THRESHOLDS.minNativeChars) {
-    return uncoveredCount > 0 ? "native_with_images" : "native";
-  }
+  if (isOcrLayerPage(imageAreaRatio, nonWhitespaceChars, invisibleChars)) return "ocr_layer";
+  if (nonWhitespaceChars >= CLASSIFIER_THRESHOLDS.minNativeChars) return uncoveredCount > 0 ? "native_with_images" : "native";
   if (imageAreaRatio >= CLASSIFIER_THRESHOLDS.scannedImageAreaRatio) return "scanned";
-  if (vectorCount >= CLASSIFIER_THRESHOLDS.minVectorTextOps) return "vector_text";
-  return "empty";
+  return vectorCount >= CLASSIFIER_THRESHOLDS.minVectorTextOps ? "vector_text" : "empty";
 }

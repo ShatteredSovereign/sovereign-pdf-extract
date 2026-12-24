@@ -59,17 +59,36 @@ function showHelpOrUnknown(
  * @param io - Output for extract, help and version.
  * @param proc - The process the feedback command runs in.
  */
+/** Optional runtime overrides for {@link cliMain}. */
+export interface CliMainEnv {
+  readonly proc: FeedbackProcess;
+  readonly update?: CheckUpdateOptions;
+  readonly terminal?: (argv: readonly string[]) => TerminalFacts;
+}
+
+/** Run the command line entrypoint. */
+function resolveCliEnv(procOrEnv: FeedbackProcess | CliMainEnv): Required<CliMainEnv> {
+  if (!("proc" in procOrEnv)) {
+    return { proc: procOrEnv, update: {}, terminal: processTerminalFacts };
+  }
+  return {
+    proc: procOrEnv.proc,
+    update: procOrEnv.update ?? {},
+    terminal: procOrEnv.terminal ?? processTerminalFacts,
+  };
+}
+
+/** Run the command line entrypoint. */
 export async function cliMain(
   argv: readonly string[],
   pkg: CliPackage,
   io: ExtractIo,
-  proc: FeedbackProcess,
-  update: CheckUpdateOptions = {},
-  terminal: (argv: readonly string[]) => TerminalFacts = processTerminalFacts,
+  procOrEnv: FeedbackProcess | CliMainEnv,
 ): Promise<number> {
+  const { proc, update, terminal } = resolveCliEnv(procOrEnv);
   const [command, ...rest] = argv;
   const run = "npx " + pkg.name;
-  if (command === "feedback") return feedbackMain(rest, pkg, run, undefined, proc);
+  if (command === "feedback") return feedbackMain(rest, pkg, run, proc);
   if (command === "check-update") return runCheckUpdate(rest, pkg, io, { ...update, command: run });
   if (command === "extract") return runExtract(rest, io, pkg.version, run);
   if (command === "--version" || command === "-v") {

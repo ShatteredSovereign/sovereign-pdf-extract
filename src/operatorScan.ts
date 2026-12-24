@@ -72,22 +72,28 @@ function cloneState(s: GraphicsState): GraphicsState {
   };
 }
 
+function viewSixNumbers(raw: ArrayBufferView): readonly number[] | null {
+  if (!("length" in raw)) return null;
+  const arr = Array.from(raw as unknown as ArrayLike<number>);
+  return arr.length >= 6 ? arr.slice(0, 6) : null;
+}
+
+function arraySixNumbers(raw: readonly unknown[]): readonly number[] | null {
+  if (raw.length === 1) return extractSixNumbers(raw[0]);
+  if (raw.length < 6) return null;
+  return raw.slice(0, 6).map(Number);
+}
+
 function extractSixNumbers(raw: unknown): readonly number[] | null {
-  if (ArrayBuffer.isView(raw) && "length" in raw) {
-    const arr = Array.from(raw as unknown as ArrayLike<number>);
-    return arr.length >= 6 ? arr.slice(0, 6) : null;
-  }
-  if (Array.isArray(raw)) {
-    if (raw.length === 1) return extractSixNumbers(raw[0]);
-    if (raw.length >= 6) return raw.slice(0, 6).map(Number);
-  }
+  if (ArrayBuffer.isView(raw)) return viewSixNumbers(raw);
+  if (Array.isArray(raw)) return arraySixNumbers(raw);
   return null;
 }
 
 function asMatrix6(arg: unknown): Matrix6 | null {
   const nums = extractSixNumbers(arg);
-  if (nums === null || nums.some((n) => !Number.isFinite(n))) return null;
-  return [nums[0] ?? 1, nums[1] ?? 0, nums[2] ?? 0, nums[3] ?? 1, nums[4] ?? 0, nums[5] ?? 0];
+  if (nums === null || nums.length < 6 || !nums.every(Number.isFinite)) return null;
+  return nums as unknown as Matrix6;
 }
 
 function estimateInlineImageBytes(op: number, args: unknown): number {
@@ -103,7 +109,7 @@ function computeImageBBox(
   pageHeight: number,
 ): BBox {
   const combined = multiplyMatrix(vpTransform, ctm);
-  return rectToDisplayBBox(combined, 0, 0, 1, 1, pageWidth, pageHeight);
+  return rectToDisplayBBox(combined, [0, 0, 1, 1], { width: pageWidth, height: pageHeight });
 }
 
 function computeInvisibleRegion(
@@ -114,7 +120,7 @@ function computeInvisibleRegion(
 ): BBox {
   const combined = multiplyMatrix(vpTransform, multiplyMatrix(state.ctm, state.textMatrix));
   const h = Math.max(4, Math.abs(state.fontSize));
-  return rectToDisplayBBox(combined, 0, -h * 0.2, h * 20, h * 1.2, pageWidth, pageHeight);
+  return rectToDisplayBBox(combined, [0, -h * 0.2, h * 20, h * 1.2], { width: pageWidth, height: pageHeight });
 }
 
 function computeUnionAreaRatio(images: readonly PdfImageRegion[], pageArea: number): number {
@@ -127,54 +133,72 @@ function computeUnionAreaRatio(images: readonly PdfImageRegion[], pageArea: numb
   return Math.min(1, Math.round(sum * 10000) / 10000);
 }
 
-function stepMoveOrFont(op: number, args: readonly unknown[], state: GraphicsState): void {
-  if (op === OPS.moveText) {
-    const tx = Number(args[0] ?? 0);
-    const ty = Number(args[1] ?? 0);
-    if (Number.isFinite(tx) && Number.isFinite(ty)) {
-      state.textMatrix = multiplyMatrix(state.textMatrix, [1, 0, 0, 1, tx, ty]);
-    }
-  } else if (op === OPS.setFont) {
-    const sz = Number(args[1] ?? 12);
-    if (Number.isFinite(sz) && sz !== 0) state.fontSize = Math.abs(sz);
+function applyMoveText(args: readonly unknown[], state: GraphicsState): void {
+  const tx = Number(args[0] ?? 0);
+  const ty = Number(args[1] ?? 0);
+  if (Number.isFinite(tx) && Number.isFinite(ty)) {
+    state.textMatrix = multiplyMatrix(state.textMatrix, [1, 0, 0, 1, tx, ty]);
   }
+}
+
+function stepMoveOrFont(op: number, args: readonly unknown[], state: GraphicsState): void {
+  if (op === OPS.moveText) { applyMoveText(args, state); return; }
+  if (op !== OPS.setFont) return;
+  const sz = Number(args[1] ?? 12);
+  if (Number.isFinite(sz) && sz !== 0) state.fontSize = Math.abs(sz);
 }
 
 function stepTextOp(op: number, args: unknown, state: GraphicsState): void {
-  if (op === OPS.beginText) {
-    state.textMatrix = IDENTITY;
-  } else if (op === OPS.setTextMatrix) {
+  if (op === OPS.beginText) { state.textMatrix = IDENTITY; return; }
+  if (op === OPS.setTextMatrix) {
     const m = asMatrix6(args);
     if (m !== null) state.textMatrix = m;
-  } else if (Array.isArray(args)) {
-    if (op === OPS.setTextRenderingMode) {
-      state.textRenderingMode = Number(args[0] ?? 0);
-    } else {
-      stepMoveOrFont(op, args, state);
-    }
+    return;
   }
+  if (!Array.isArray(args)) return;
+  if (op === OPS.setTextRenderingMode) { state.textRenderingMode = Number(args[0] ?? 0); return; }
+  stepMoveOrFont(op, args, state);
 }
 
-function stepStateOp(
-  op: number,
-  args: unknown,
-  state: GraphicsState,
-  stack: GraphicsState[],
-): void {
-  if (op === OPS.save) {
-    stack.push(cloneState(state));
-  } else if (op === OPS.restore) {
+function stepStateOp(op: number, args: unknown, state: GraphicsState, stack: GraphicsState[]): void {
+  if (op === OPS.save) { stack.push(cloneState(state)); return; }
+  if (op === OPS.restore) {
     const prev = stack.pop();
     if (prev !== undefined) Object.assign(state, prev);
-  } else if (op === OPS.transform) {
+    return;
+  }
+  if (op === OPS.transform) {
     const m = asMatrix6(args);
     if (m !== null) state.ctm = multiplyMatrix(state.ctm, m);
-  } else {
-    stepTextOp(op, args, state);
+    return;
   }
+  stepTextOp(op, args, state);
 }
 
 /** Scan a page's operator list for images, vector drawing counts and invisible text. */
+function isInvisibleTextShowOp(op: number, mode: number): boolean {
+  return TEXT_SHOW_OPS.has(op) && (mode === 3 || mode === 7);
+}
+
+function recordImageOp(
+  op: number,
+  args: unknown,
+  ctx: {
+    readonly state: GraphicsState;
+    readonly vpTransform: Matrix6;
+    readonly pageWidth: number;
+    readonly pageHeight: number;
+    readonly pageArea: number;
+    readonly images: PdfImageRegion[];
+  },
+): number {
+  const bbox = computeImageBBox(ctx.state.ctm, ctx.vpTransform, ctx.pageWidth, ctx.pageHeight);
+  const areaRatio = Math.min(1, Math.round((bboxArea(bbox) / ctx.pageArea) * 10000) / 10000);
+  if (areaRatio > 0) ctx.images.push({ bbox, areaRatio });
+  return estimateInlineImageBytes(op, args);
+}
+
+/** Scan a PDF page operator list for images, vectors, and invisible text regions. */
 export async function scanPageOperators(
   page: PDFPageProxy,
   vpTransform: Matrix6,
@@ -203,15 +227,10 @@ export async function scanPageOperators(
     stepStateOp(op, args, state, stack);
 
     if (IMAGE_OPS.has(op)) {
-      const bbox = computeImageBBox(state.ctm, vpTransform, pageWidth, pageHeight);
-      const areaRatio = Math.min(1, Math.round((bboxArea(bbox) / pageArea) * 10000) / 10000);
-      if (areaRatio > 0) {
-        images.push({ bbox, areaRatio });
-      }
-      mediaBytes += estimateInlineImageBytes(op, args);
+      mediaBytes += recordImageOp(op, args, { state, vpTransform, pageWidth, pageHeight, pageArea, images });
     } else if (VECTOR_OPS.has(op)) {
       vectorCount += 1;
-    } else if (TEXT_SHOW_OPS.has(op) && (state.textRenderingMode === 3 || state.textRenderingMode === 7)) {
+    } else if (isInvisibleTextShowOp(op, state.textRenderingMode)) {
       hasInvisibleText = true;
       invisibleTextRegions.push(computeInvisibleRegion(state, vpTransform, pageWidth, pageHeight));
     }

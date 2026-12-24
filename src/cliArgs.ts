@@ -122,34 +122,21 @@ function consumeValueFlag(
   return true;
 }
 
+const BOOL_FLAG_HANDLERS: Readonly<Record<string, (state: MutableArgs) => void>> = {
+  "--help": (s) => { s.help = true; },
+  "-h": (s) => { s.help = true; },
+  "--json": (s) => { s.json = true; },
+  "--layout": (s) => { s.layout = true; },
+  "--review": (s) => { s.review = true; },
+  "--password-stdin": (s) => { s.passwordStdin = true; },
+  "--no-isolate": (s) => { s.isolate = false; },
+  "--fail-on-review": (s) => { s.failOnReview = "review_required"; s.review = true; },
+};
+
 function consumeBoolFlag(arg: string, state: MutableArgs): boolean {
-  if (arg === "--help" || arg === "-h") {
-    state.help = true;
-    return true;
-  }
-  if (arg === "--json") {
-    state.json = true;
-    return true;
-  }
-  if (arg === "--layout") {
-    state.layout = true;
-    return true;
-  }
-  if (arg === "--review") {
-    state.review = true;
-    return true;
-  }
-  if (arg === "--password-stdin") {
-    state.passwordStdin = true;
-    return true;
-  }
-  if (arg === "--no-isolate") {
-    state.isolate = false;
-    return true;
-  }
-  if (arg === "--fail-on-review") {
-    state.failOnReview = "review_required";
-    state.review = true;
+  const fn = BOOL_FLAG_HANDLERS[arg];
+  if (fn !== undefined) {
+    fn(state);
     return true;
   }
   if (arg.startsWith("--fail-on-review=")) {
@@ -160,8 +147,21 @@ function consumeBoolFlag(arg: string, state: MutableArgs): boolean {
   return false;
 }
 
-/** Parse arguments after `extract`. */
-export function parseExtractArgs(argv: readonly string[]): ParseArgsResult {
+function applyExtractArg(
+  argv: readonly string[],
+  index: number,
+  state: MutableArgs,
+): { nextIndex: number; error?: string } {
+  const arg = argv[index];
+  if (arg === undefined || consumeBoolFlag(arg, state)) return { nextIndex: index };
+  if (consumeValueFlag(arg, argv[index + 1], state)) return { nextIndex: index + 1 };
+  if (arg.startsWith("-")) return { nextIndex: index, error: `Unknown option: ${arg}` };
+  if (state.filePath !== undefined) return { nextIndex: index, error: `Unexpected extra positional argument: ${arg}` };
+  state.filePath = arg;
+  return { nextIndex: index };
+}
+
+function parseExtractArgsInner(argv: readonly string[]): ParseArgsResult {
   const state: MutableArgs = {
     help: false,
     json: false,
@@ -171,27 +171,21 @@ export function parseExtractArgs(argv: readonly string[]): ParseArgsResult {
     passwordStdin: false,
     isolate: true,
   };
+  for (let i = 0; i < argv.length; i += 1) {
+    const step = applyExtractArg(argv, i, state);
+    if (step.error !== undefined) return { ok: false, error: step.error };
+    i = step.nextIndex;
+  }
+  if (!state.help && state.filePath === undefined) {
+    return { ok: false, error: "Missing required <file> argument." };
+  }
+  return { ok: true, args: state };
+}
+
+/** Parse arguments after `extract`. */
+export function parseExtractArgs(argv: readonly string[]): ParseArgsResult {
   try {
-    for (let i = 0; i < argv.length; i += 1) {
-      const arg = argv[i];
-      if (arg === undefined) continue;
-      if (consumeBoolFlag(arg, state)) continue;
-      if (consumeValueFlag(arg, argv[i + 1], state)) {
-        i += 1;
-        continue;
-      }
-      if (arg.startsWith("-")) {
-        return { ok: false, error: `Unknown option: ${arg}` };
-      }
-      if (state.filePath !== undefined) {
-        return { ok: false, error: `Unexpected extra positional argument: ${arg}` };
-      }
-      state.filePath = arg;
-    }
-    if (!state.help && state.filePath === undefined) {
-      return { ok: false, error: "Missing required <file> argument." };
-    }
-    return { ok: true, args: state };
+    return parseExtractArgsInner(argv);
   } catch (err: unknown) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
