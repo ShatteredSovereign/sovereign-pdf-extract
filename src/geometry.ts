@@ -80,7 +80,11 @@ export function bboxIntersectionArea(a: BBox, b: BBox): number {
 }
 
 /** Return true when `a` and `b` overlap by at least `minRatio` of the smaller box's area. */
-export function bboxesOverlap(a: BBox, b: BBox, minRatio = 0.2): boolean {
+const DEFAULT_MIN_OVERLAP_RATIO = 0.2;
+const MAX_PAGE_NUMBER = 1_000_000;
+
+/** Return true when `a` and `b` overlap by at least `minRatio` of the smaller box's area. */
+export function bboxesOverlap(a: BBox, b: BBox, minRatio = DEFAULT_MIN_OVERLAP_RATIO): boolean {
   const minArea = Math.min(bboxArea(a), bboxArea(b));
   if (minArea <= 0) return false;
   return bboxIntersectionArea(a, b) / minArea >= minRatio;
@@ -146,7 +150,7 @@ export function extractAmountTokens(text: string): string[] {
  * Throws an Error with a clear message on invalid syntax.
  */
 function addPageRange(start: number, end: number, seg: string, pages: Set<number>): void {
-  if (start < 1 || end < start || end > 1_000_000) throw new Error(`Invalid page range: "${seg}".`);
+  if (start < 1 || end < start || end > MAX_PAGE_NUMBER) throw new Error(`Invalid page range: "${seg}".`);
   for (let p = start; p <= end; p += 1) pages.add(p);
 }
 
@@ -158,7 +162,7 @@ function addPageSegment(seg: string, pages: Set<number>): void {
   }
   if (!/^\d+$/.test(seg)) throw new Error(`Invalid page number: "${seg}".`);
   const pageNum = Number(seg);
-  if (pageNum < 1 || pageNum > 1_000_000) throw new Error(`Invalid page number: "${seg}".`);
+  if (pageNum < 1 || pageNum > MAX_PAGE_NUMBER) throw new Error(`Invalid page number: "${seg}".`);
   pages.add(pageNum);
 }
 

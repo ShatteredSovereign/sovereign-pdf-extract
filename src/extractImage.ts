@@ -64,9 +64,12 @@ export function makeOcrSummary(adapter: NonNullable<PdfExtractOptions["ocr"]>, d
 
 function resolveImagePageSize(bytes: Uint8Array, preflight: PreflightInfo, dpi: number): { widthPts: number; heightPts: number } {
   const dims = preflight.imageFormat === "png" ? readPngDimensions(bytes) : null;
+  const PDF_POINTS_PER_INCH = 72;
+  const LETTER_WIDTH_PTS = 612;
+  const LETTER_HEIGHT_PTS = 792;
   return {
-    widthPts: dims !== null ? Math.round((dims.width * 72) / dpi) : 612,
-    heightPts: dims !== null ? Math.round((dims.height * 72) / dpi) : 792,
+    widthPts: dims !== null ? Math.round((dims.width * PDF_POINTS_PER_INCH) / dpi) : LETTER_WIDTH_PTS,
+    heightPts: dims !== null ? Math.round((dims.height * PDF_POINTS_PER_INCH) / dpi) : LETTER_HEIGHT_PTS,
   };
 }
 

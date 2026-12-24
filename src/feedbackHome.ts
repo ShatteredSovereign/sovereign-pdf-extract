@@ -122,12 +122,14 @@ function hasClosingQuote(text: string, quote: string): boolean {
 }
 
 /** The line on which a multi-line quoted environment value that starts on line start closes, or the last line to hide if it never closes (lines up to a blank line), or start if there is nothing to join. */
+const MAX_MULTILINE_ENV_LINES = 200;
+
 function closingLine(lines: readonly string[], start: number): number {
   const line = lines[start] as string;
   const open = /^[ \t]*(?:export[ \t]+|set[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=[ \t]*(["'\x60])/.exec(line);
   const quote = open?.[1];
   if (open === null || quote === undefined || hasClosingQuote(line.slice(open[0].length), quote)) return start;
-  for (let j = start + 1; j < lines.length && j - start <= 200; j++) {
+  for (let j = start + 1; j < lines.length && j - start <= MAX_MULTILINE_ENV_LINES; j++) {
     if (hasClosingQuote(lines[j] as string, quote)) return j;
   }
   // Never closed: hide the lines that follow until a blank line, the end, or the same limit.

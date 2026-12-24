@@ -18,7 +18,7 @@ import type { FeedbackIo, FeedbackRuntime, RunResult } from "./feedbackCli.js";
 export type SpawnFn = (
   command: string,
   args: readonly string[],
-  options: { readonly stdio: "ignore" | "pipe"; readonly detached?: boolean; readonly windowsHide: boolean },
+  options: { readonly stdio: "ignore" | "pipe"; readonly detached?: boolean; readonly windowsHide: boolean; readonly timeout?: number },
 ) => SpawnedProcess;
 
 /** The slice of a child process that is used. */
@@ -49,6 +49,7 @@ export function openCommand(os: string, url: string): { readonly command: string
 }
 
 /** How long to wait for the opener to finish before treating it as launched, in milliseconds. */
+const GH_TIMEOUT_MS = 30_000;
 const OPEN_WAIT_MS = 1500;
 
 /**
@@ -65,7 +66,7 @@ export function openInBrowser(url: string, os: string, spawn: SpawnFn, waitMs = 
   const { command, args } = openCommand(os, url);
   return new Promise((resolve) => {
     try {
-      const child = spawn(command, args, { stdio: "ignore", detached: true, windowsHide: true });
+      const child = spawn(command, args, { stdio: "ignore", detached: true, windowsHide: true, timeout: waitMs });
       let settled = false;
       // Stay attached until the opener answers or the wait ends, so the program cannot exit with the answer unsettled.
       const settle = (opened: boolean): void => {
@@ -106,7 +107,7 @@ export function runGhTool(args: readonly string[], input: string | undefined, sp
       resolve({ code, stdout, stderr });
     };
     try {
-      const child = spawn("gh", args, { stdio: "pipe", windowsHide: true });
+      const child = spawn("gh", args, { stdio: "pipe", windowsHide: true, timeout: GH_TIMEOUT_MS });
       child.stdout?.on("data", (chunk) => {
         stdout += String(chunk);
       });
@@ -226,7 +227,6 @@ export function readFileStart(path: string): string {
  * @param argv - Arguments after the word "feedback".
  * @param pkg - Package name and version.
  * @param command - How the tool is run, for the help text.
- * @param editor - The editor and its version, if the tool runs inside one.
  * @param proc - Process pieces, usually from {@link realProcess}.
  * @returns The exit code.
  */

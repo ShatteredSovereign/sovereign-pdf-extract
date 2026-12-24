@@ -33,6 +33,7 @@ export interface RedactOptions {
   readonly homeDir?: string;
 }
 
+const MIN_RANDOM_ENTROPY_BITS = 4.2;
 const MARK = "[REDACTED]";
 const MAX_INPUT_CHARS = 200_000;
 
@@ -102,7 +103,7 @@ function entropy(text: string): number {
 /** A long run of base64-like characters that looks random rather than like a word or a path. */
 function looksRandom(token: string): boolean {
   const classes = [/[a-z]/, /[A-Z]/, /[0-9]/].filter((re) => re.test(token)).length;
-  return classes >= 2 && entropy(token) >= 4.2;
+  return classes >= 2 && entropy(token) >= MIN_RANDOM_ENTROPY_BITS;
 }
 
 function redactAssignment(match: string, head: string, value: string): string {
@@ -221,7 +222,7 @@ function markListHeader(match: string, ...args: unknown[]): string {
 /** Temporary marker on a block header whose indented lines must be hidden. */
 /** Redact secrets, tokens, emails, and home directories from feedback text. */
 export function redactText(text: string, options: RedactOptions = {}): string {
-  const env = options.env ?? process.env;
+  const env = options.env ?? {};
   const homeDir = options.homeDir ?? homedir();
   // Redact first and cut afterwards: a cut made first could split a secret so that no rule matches it.
   // Windows line ends become plain newlines first, so a multi-line value is joined and hidden as one piece.

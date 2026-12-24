@@ -116,7 +116,8 @@ export function runPreflight(bytes: Uint8Array): PreflightInfo {
 
 /** Read pixel width and height from a PNG header, or return null if invalid. */
 export function readPngDimensions(bytes: Uint8Array): { width: number; height: number } | null {
-  if (bytes.length < 24) return null;
+  const PNG_IHDR_MIN_BYTES = 24;
+  if (bytes.length < PNG_IHDR_MIN_BYTES) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getUint32(16, false);
   const height = view.getUint32(20, false);

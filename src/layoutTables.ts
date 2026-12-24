@@ -34,7 +34,8 @@ function separatorBetweenRuns(prev: DisplayRun, run: DisplayRun, columnGapPts: n
   const gap = baselineGap(prev, run);
   if (gap >= columnGapPts) return "\t";
   const fs = Math.max(prev.fontSize, run.fontSize);
-  if (gap > fs * 0.2 && !prev.text.endsWith(" ") && !run.text.startsWith(" ")) return " ";
+  const WORD_GAP_FONT_RATIO = 0.2;
+  if (gap > fs * WORD_GAP_FONT_RATIO && !prev.text.endsWith(" ") && !run.text.startsWith(" ")) return " ";
   return "";
 }
 

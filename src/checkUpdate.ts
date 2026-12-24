@@ -199,7 +199,11 @@ export interface PackageInfo {
   readonly version: string;
 }
 
-const defaultFetcher: RegistryFetcher = (url, init) => fetch(url, init);
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+const MAX_NPM_PACKAGE_NAME_LENGTH = 214;
+
+const defaultFetcher: RegistryFetcher = (url, init) => fetch(url, { ...init, signal: init.signal });
 
 /** Read a response body, refusing one larger than the limit. */
 async function readBody(response: RegistryResponse): Promise<string | undefined> {
@@ -224,7 +228,7 @@ function manifestVersion(body: string): { version: string; parsed: SemVer } | { 
 
 /** One GET with a time limit. Errors become a description, never a thrown exception. */
 async function readRegistryResponse(response: Parameters<typeof readBody>[0] & { readonly status: number }): Promise<{ body: string } | { status: number } | { problem: string }> {
-  if (response.status !== 200) return { status: response.status };
+  if (response.status !== HTTP_OK) return { status: response.status };
   const body = await readBody(response);
   return body === undefined ? { problem: "the npm registry response was too large" } : { body };
 }
@@ -287,11 +291,11 @@ function compareManifest(pkg: PackageInfo, current: SemVer, body: string): Check
 export async function checkForUpdate(pkg: PackageInfo, options: CheckUpdateOptions = {}): Promise<CheckUpdateResult> {
   const current = parseSemVer(pkg.version);
   if (current === undefined) return failure(pkg, "the installed version " + JSON.stringify(pkg.version) + " is not a semantic version");
-  if (pkg.name.length > 214 || !PACKAGE_NAME.test(pkg.name)) return failure(pkg, "the package name is not a valid npm package name");
+  if (pkg.name.length > MAX_NPM_PACKAGE_NAME_LENGTH || !PACKAGE_NAME.test(pkg.name)) return failure(pkg, "the package name is not a valid npm package name");
   const fetched = await fetchLatest(pkg, options);
   if ("problem" in fetched) return failure(pkg, fetched.problem);
   if ("status" in fetched) {
-    if (fetched.status === 404) {
+    if (fetched.status === HTTP_NOT_FOUND) {
       return { package: pkg.name, currentVersion: pkg.version, latestVersion: null, updateAvailable: false, status: "unpublished" };
     }
     return failure(pkg, "the npm registry answered with HTTP " + String(fetched.status));

@@ -74,11 +74,13 @@ function isSymbolOnlyToken(token: string): boolean {
 }
 
 function detectGarbledText(lines: readonly PdfLine[], totalNonWs: number): boolean {
-  if (totalNonWs < 30) return false;
+  const MIN_GARBLED_CHARS = 30;
+  if (totalNonWs < MIN_GARBLED_CHARS) return false;
   const tokens = lines.flatMap((l) => l.text.split(/[\s\t]+/)).filter((t) => t.length > 0);
   if (tokens.length < 10) return false;
   const symbolOnly = tokens.filter(isSymbolOnlyToken).length;
-  return symbolOnly / tokens.length > 0.4;
+  const GARBLED_SYMBOL_RATIO = 0.4;
+  return symbolOnly / tokens.length > GARBLED_SYMBOL_RATIO;
 }
 
 /** Analyze extracted page lines for missing ToUnicode maps and garbled text. */
@@ -108,7 +110,8 @@ function isSignificantUncoveredImage(img: PdfImageRegion, lineBoxes: readonly BB
   ) {
     return false;
   }
-  return !lineBoxes.some((lb) => bboxesOverlap(img.bbox, lb, 0.2));
+  const IMAGE_TEXT_OVERLAP_RATIO = 0.2;
+  return !lineBoxes.some((lb) => bboxesOverlap(img.bbox, lb, IMAGE_TEXT_OVERLAP_RATIO));
 }
 
 /** Classify a page and determine whether Tier 2 OCR is needed. */

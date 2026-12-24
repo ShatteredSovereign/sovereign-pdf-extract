@@ -54,7 +54,7 @@ function order(a: string, b: string): number {
 
 describe("parseSemVer", () => {
   it.each(["0.0.0", "1.2.3", "1.2.3-alpha", "1.2.3-alpha.1", "1.2.3-0.3.7", "1.2.3-x.7.z.92", "1.2.3+build.5", "1.2.3-rc.1+build"])("accepts %s", (v) => {
-    expect(parseSemVer(v)).toBeDefined();
+    expect(parseSemVer(v)?.major).toMatch(/^[0-9]+$/);
   });
 
   it.each([

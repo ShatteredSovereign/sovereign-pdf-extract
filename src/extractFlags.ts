@@ -131,7 +131,8 @@ function recordLayoutAndQualityFlags(ctx: {
   for (const [cond, code] of checks) if (cond) collector.add(code, scope, loc);
   if (hasInvisibleText) {
     const ratio = classification.nonWhitespaceChars > 0 ? layout.invisibleChars / classification.nonWhitespaceChars : 1;
-    collector.add("invisible_text", scope, loc, { severity: ratio > 0.2 ? "high" : "warn" });
+    const HIGH_INVISIBLE_RATIO = 0.2;
+    collector.add("invisible_text", scope, loc, { severity: ratio > HIGH_INVISIBLE_RATIO ? "high" : "warn" });
   }
   recordTextQualityFlags(p, scope, classification, collector);
 }

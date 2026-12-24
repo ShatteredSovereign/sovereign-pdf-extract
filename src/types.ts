@@ -87,6 +87,16 @@ export interface PdfTable {
   rows: PdfTableRow[];
 }
 
+/** Standard right-angle PDF page rotation values in degrees. */
+export const PDF_ROTATE_90 = 90;
+/** Standard half-turn PDF page rotation value in degrees. */
+export const PDF_ROTATE_180 = 180;
+/** Standard three-quarter-turn PDF page rotation value in degrees. */
+export const PDF_ROTATE_270 = 270;
+
+/** Normalized PDF /Rotate angle in degrees. */
+export type PdfPageRotation = 0 | typeof PDF_ROTATE_90 | typeof PDF_ROTATE_180 | typeof PDF_ROTATE_270;
+
 /** Layout and provenance for a single page. */
 export interface PdfPage {
   /** One-based page number. */
@@ -96,7 +106,7 @@ export interface PdfPage {
   /** Page display height in PDF points. */
   height: number;
   /** Normalized PDF /Rotate angle. */
-  rotate: 0 | 90 | 180 | 270;
+  rotate: PdfPageRotation;
   /** Tier 1 page classification. */
   kind: PdfPageKind;
   /** Extracted lines in reading order. */

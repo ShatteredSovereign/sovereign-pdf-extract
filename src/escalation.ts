@@ -128,7 +128,7 @@ export async function runEscalationCallback(
     // Pass a shallow defensive clone so the callback cannot mutate core item fields.
     const snapshot: EscalationItem = {
       ...item,
-      bbox: [...item.bbox] as unknown as BBox,
+      bbox: [item.bbox[0], item.bbox[1], item.bbox[2], item.bbox[3]],
     };
     try {
       const res = await runWithTimeout(callback(snapshot, png), timeoutMs);
@@ -184,7 +184,8 @@ async function exportSingleEscalation(outputDir: string, item: EscalationItem): 
     tier: item.tier, text: item.text, suggestedAction: item.suggestedAction,
   };
   if (item.ocrConfidence !== undefined) entry["ocrConfidence"] = item.ocrConfidence;
-  if (cropPath !== undefined) entry["crop"] = { path: cropPath, dpi: item.crop?.dpi ?? 300 };
+  const DEFAULT_CROP_DPI = 300;
+  if (cropPath !== undefined) entry["crop"] = { path: cropPath, dpi: item.crop?.dpi ?? DEFAULT_CROP_DPI };
   if (item.resolution !== undefined) entry["resolution"] = item.resolution;
   return entry;
 }

@@ -4,5 +4,15 @@
       "src/feedbackSystem.ts",
       "src/sandbox.ts"
     ]
+  },
+  "quality": {
+    "cliFiles": [
+      "src/bin.ts",
+      "src/cli.ts",
+      "src/cliStarLinks.ts",
+      "src/feedbackBin.ts",
+      "src/feedbackCli.ts",
+      "src/feedbackSystem.ts"
+    ]
   }
 }

@@ -37,13 +37,20 @@ import type {
   PdfPage,
   SkippedPage,
 } from "./types.js";
+import { PDF_ROTATE_90, PDF_ROTATE_180, PDF_ROTATE_270, type PdfPageRotation } from "./types.js";
 
 const LOW_TEXT_MIN_BYTES = 200 * 1024;
 const LOW_TEXT_CHARS_PER_KIB = 5;
 
-function normalizeRotate(raw: number): 0 | 90 | 180 | 270 {
+const BYTES_PER_KIB = 1024;
+
+function toMatrix6(t: readonly number[]): Matrix6 {
+  return [t[0] ?? 1, t[1] ?? 0, t[2] ?? 0, t[3] ?? 1, t[4] ?? 0, t[5] ?? 0];
+}
+
+function normalizeRotate(raw: number): PdfPageRotation {
   const mod = ((raw % 360) + 360) % 360;
-  if (mod === 90 || mod === 180 || mod === 270) return mod;
+  if (mod === PDF_ROTATE_90 || mod === PDF_ROTATE_180 || mod === PDF_ROTATE_270) return mod;
   return 0;
 }
 
@@ -138,7 +145,7 @@ async function processSinglePage(input: {
   try {
     const rotate = normalizeRotate(pdfPage.rotate);
     const vp = pdfPage.getViewport({ scale: 1 });
-    const vpTransform = vp.transform as unknown as Matrix6;
+    const vpTransform = toMatrix6(vp.transform);
     const width = Math.round(vp.width * 100) / 100;
     const height = Math.round(vp.height * 100) / 100;
     const [textContent, opScan, ann] = await Promise.all([
@@ -246,7 +253,7 @@ function finalizePdfExtraction(ctx: {
   const { bytes, totals, pageCount, pageLimitReached, maxOutputChars, dpi, options, collector } = ctx;
   const { text, truncated } = assembleDocumentText(totals.pages, maxOutputChars);
   if (truncated) collector.add("output_truncated", "doc", { format: "pdf", tier: 1 });
-  if (bytes.byteLength >= LOW_TEXT_MIN_BYTES && text.length * 1024 < LOW_TEXT_CHARS_PER_KIB * bytes.byteLength) {
+  if (bytes.byteLength >= LOW_TEXT_MIN_BYTES && text.length * BYTES_PER_KIB < LOW_TEXT_CHARS_PER_KIB * bytes.byteLength) {
     collector.add("low_text_for_size", "doc", { format: "pdf", tier: 1 });
   }
   const result: PdfExtraction = { text, truncated, pageLimitReached, skippedPages: totals.skippedPages, pageCount, pages: totals.pages };
