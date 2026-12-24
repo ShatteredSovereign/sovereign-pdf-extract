@@ -60,7 +60,9 @@ function startSelfMemoryWatchdog(memoryMb: number | undefined): void {
   const maxRssBytes = Math.max(32, memoryMb ?? DEFAULT_PDF_LIMITS.memoryMb) * 1024 * 1024;
   const timer = setInterval(() => {
     if (process.memoryUsage().rss > maxRssBytes) {
-      process.kill(process.pid, "SIGKILL");
+      // abort() raises SIGABRT on every OS; the parent maps SIGABRT/134 to budget_exceeded.
+      // process.kill(pid, "SIGKILL") is not reported as SIGKILL on Windows.
+      process.abort();
     }
   }, SELF_RSS_POLL_MS);
   timer.unref();
