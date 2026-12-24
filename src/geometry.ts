@@ -35,29 +35,23 @@ export function applyMatrix(m: Matrix6, x: number, y: number): readonly [number,
 /** Transform a rectangle in PDF user space through a viewport matrix into a clamped display-space BBox. */
 export function rectToDisplayBBox(
   vpTransform: Matrix6,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  pageWidth: number,
-  pageHeight: number,
+  rect: readonly [number, number, number, number],
+  pageSize: { readonly width: number; readonly height: number },
 ): BBox {
+  const [x0, y0, x1, y1] = rect;
+  const { width: pageWidth, height: pageHeight } = pageSize;
   const corners = [
     applyMatrix(vpTransform, x0, y0),
     applyMatrix(vpTransform, x1, y0),
     applyMatrix(vpTransform, x0, y1),
     applyMatrix(vpTransform, x1, y1),
   ];
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [cx, cy] of corners) {
-    if (cx < minX) minX = cx;
-    if (cy < minY) minY = cy;
-    if (cx > maxX) maxX = cx;
-    if (cy > maxY) maxY = cy;
-  }
+  const xs = corners.map((c) => c[0]);
+  const ys = corners.map((c) => c[1]);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const maxX = Math.max(...xs);
+  const maxY = Math.max(...ys);
   return clampBBox([minX, minY, maxX, maxY], pageWidth, pageHeight);
 }
 
@@ -94,24 +88,20 @@ export function bboxesOverlap(a: BBox, b: BBox, minRatio = 0.2): boolean {
 
 /** Compute the enclosing bounding box of a non-empty list of boxes. */
 export function unionBBoxes(boxes: readonly BBox[]): BBox {
+  if (boxes.length === 0) return [0, 0, 0, 0];
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const b of boxes) {
-    if (b[0] < x0) x0 = b[0];
-    if (b[1] < y0) y0 = b[1];
-    if (b[2] > x1) x1 = b[2];
-    if (b[3] > y1) y1 = b[3];
+    x0 = Math.min(x0, b[0]);
+    y0 = Math.min(y0, b[1]);
+    x1 = Math.max(x1, b[2]);
+    y1 = Math.max(y1, b[3]);
   }
   return [round2(x0), round2(y0), round2(x1), round2(y1)];
 }
 
-/**
- * Matches printed financial/numeric amount tokens: optional currency symbol,
- * digits with optional thousands separators, decimal part (or currency-prefixed integer),
- * optional leading/trailing minus or surrounding parentheses, and optional CR/DR suffix.
- */
 const AMOUNT_TOKEN_RE =
   /^(?:\()?[-+]?(?:[$€£¥]\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})[-+]?(?:\))?(?:\s?(?:CR|DR))?$|^(?:\()?[-+]?[$€£¥]\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?[-+]?(?:\))?(?:\s?(?:CR|DR))?$/i;
 
@@ -155,31 +145,28 @@ export function extractAmountTokens(text: string): string[] {
  * Parse a 1-based page specification like `"1-5,9"` into sorted unique page numbers.
  * Throws an Error with a clear message on invalid syntax.
  */
+function addPageRange(start: number, end: number, seg: string, pages: Set<number>): void {
+  if (start < 1 || end < start || end > 1_000_000) throw new Error(`Invalid page range: "${seg}".`);
+  for (let p = start; p <= end; p += 1) pages.add(p);
+}
+
+function addPageSegment(seg: string, pages: Set<number>): void {
+  const rangeMatch = /^(\d+)-(\d+)$/.exec(seg);
+  if (rangeMatch !== null) {
+    addPageRange(Number(rangeMatch[1]), Number(rangeMatch[2]), seg, pages);
+    return;
+  }
+  if (!/^\d+$/.test(seg)) throw new Error(`Invalid page number: "${seg}".`);
+  const pageNum = Number(seg);
+  if (pageNum < 1 || pageNum > 1_000_000) throw new Error(`Invalid page number: "${seg}".`);
+  pages.add(pageNum);
+}
+
+/** Parse a 1-based page specification string (e.g. "1-3,5") into sorted unique page numbers. */
 export function parsePageSpec(spec: string): number[] {
-  const pages = new Set<number>();
   const segments = spec.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-  if (segments.length === 0) {
-    throw new Error("Empty page specification.");
-  }
-  for (const seg of segments) {
-    const rangeMatch = /^(\d+)-(\d+)$/.exec(seg);
-    if (rangeMatch !== null) {
-      const start = Number(rangeMatch[1]);
-      const end = Number(rangeMatch[2]);
-      if (start < 1 || end < start || end > 1_000_000) {
-        throw new Error(`Invalid page range: "${seg}".`);
-      }
-      for (let p = start; p <= end; p += 1) pages.add(p);
-      continue;
-    }
-    if (!/^\d+$/.test(seg)) {
-      throw new Error(`Invalid page number: "${seg}".`);
-    }
-    const pageNum = Number(seg);
-    if (pageNum < 1 || pageNum > 1_000_000) {
-      throw new Error(`Invalid page number: "${seg}".`);
-    }
-    pages.add(pageNum);
-  }
+  if (segments.length === 0) throw new Error("Empty page specification.");
+  const pages = new Set<number>();
+  for (const seg of segments) addPageSegment(seg, pages);
   return [...pages].sort((a, b) => a - b);
 }

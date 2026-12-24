@@ -232,11 +232,11 @@ export function readFileStart(path: string): string {
  */
 export async function feedbackMain(
   argv: readonly string[],
-  pkg: { readonly name: string; readonly version: string },
+  pkg: { readonly name: string; readonly version: string; readonly editor?: string },
   command: string,
-  editor: string | undefined,
   proc: FeedbackProcess,
 ): Promise<number> {
+  const editor = pkg.editor;
   const io = terminalIo(proc.stdin, proc.stdout, proc.stderr, proc.stdin.isTTY === true);
   // Links only for a person at a terminal, never in CI or when output is piped (cliStarLinks.ts).
   const ioWithLinks: FeedbackIo = {

@@ -27,17 +27,18 @@ export interface ExtractIo {
 }
 
 /** Escape control and bidi characters so untrusted filenames or values cannot inject terminal sequences. */
+function isUnsafeTerminalCodePoint(cp: number): boolean {
+  const isControl = (cp >= 0 && cp <= 0x1f) || (cp >= 0x7f && cp <= 0x9f);
+  const isBidi = (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069);
+  return isControl || isBidi;
+}
+
+/** Escape control and bidi characters so untrusted filenames or values cannot inject terminal sequences. */
 export function sanitizeTerminalText(input: string): string {
   let out = "";
   for (const ch of input) {
     const cp = ch.codePointAt(0) ?? 0;
-    const isControl = (cp >= 0 && cp <= 0x1f) || (cp >= 0x7f && cp <= 0x9f);
-    const isBidi = (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069);
-    if (isControl || isBidi) {
-      out += `\\u${cp.toString(16).padStart(4, "0")}`;
-    } else {
-      out += ch;
-    }
+    out += isUnsafeTerminalCodePoint(cp) ? `\\u${cp.toString(16).padStart(4, "0")}` : ch;
   }
   return out;
 }
@@ -107,33 +108,49 @@ async function defaultReadStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+function buildLimits(parsed: ParsedExtractArgs): PdfLimits {
+  const limits: PdfLimits = {};
+  if (parsed.maxPages !== undefined) limits.maxPages = parsed.maxPages;
+  if (parsed.timeoutMs !== undefined) limits.timeoutMs = parsed.timeoutMs;
+  if (parsed.memoryMb !== undefined) limits.memoryMb = parsed.memoryMb;
+  return limits;
+}
+
+function attachOptionalExtractOptions(
+  options: PdfExtractOptions,
+  parsed: ParsedExtractArgs,
+  password: string | undefined,
+  adapter: OcrAdapter | undefined,
+): PdfExtractOptions {
+  if (parsed.pages !== undefined) options.pages = parsed.pages;
+  if (password !== undefined) options.password = password;
+  if (adapter !== undefined && options.isolate !== true) options.ocr = adapter;
+  if (parsed.ocr !== undefined && options.isolate === true) options.ocrModuleSpecifier = resolveOcrSpecifier(parsed.ocr);
+  return options;
+}
+
 function buildOptions(
   parsed: ParsedExtractArgs,
   password: string | undefined,
   adapter: OcrAdapter | undefined,
 ): PdfExtractOptions {
-  const limits: PdfLimits = {};
-  if (parsed.maxPages !== undefined) limits.maxPages = parsed.maxPages;
-  if (parsed.timeoutMs !== undefined) limits.timeoutMs = parsed.timeoutMs;
-  if (parsed.memoryMb !== undefined) limits.memoryMb = parsed.memoryMb;
-
   const needCrops = parsed.exportEscalations !== undefined;
   const isolate = parsed.isolate && !needCrops;
-
   const options: PdfExtractOptions = {
     review: parsed.review || needCrops,
     layout: parsed.layout,
     ocrDpi: parsed.ocrDpi,
     isolate,
-    limits,
+    limits: buildLimits(parsed),
   };
-  if (parsed.pages !== undefined) options.pages = parsed.pages;
-  if (password !== undefined) options.password = password;
-  if (adapter !== undefined && !isolate) options.ocr = adapter;
-  if (parsed.ocr !== undefined && isolate) {
-    options.ocrModuleSpecifier = resolveOcrSpecifier(parsed.ocr);
-  }
-  return options;
+  return attachOptionalExtractOptions(options, parsed, password, adapter);
+}
+
+function stripCropPng(item: NonNullable<PdfExtraction["escalations"]>[number]): NonNullable<PdfExtraction["escalations"]>[number] {
+  if (item.crop?.png === undefined) return item;
+  const crop: { dpi: number; path?: string } = { dpi: item.crop.dpi };
+  if (item.crop.path !== undefined) crop.path = item.crop.path;
+  return { ...item, crop };
 }
 
 function formatJsonOutput(result: PdfExtraction, includeLayout: boolean): string {
@@ -148,33 +165,20 @@ function formatJsonOutput(result: PdfExtraction, includeLayout: boolean): string
   if (includeLayout) copy["pages"] = result.pages;
   if (result.review !== undefined) copy["review"] = result.review;
   if (result.ocr !== undefined) copy["ocr"] = result.ocr;
-  if (result.escalations !== undefined) {
-    copy["escalations"] = result.escalations.map((item) => {
-      const clean = { ...item };
-      if (clean.crop?.png !== undefined) {
-        clean.crop = { dpi: clean.crop.dpi };
-        if (item.crop?.path !== undefined) clean.crop.path = item.crop.path;
-      }
-      return clean;
-    });
-  }
+  if (result.escalations !== undefined) copy["escalations"] = result.escalations.map(stripCropPng);
   return JSON.stringify(copy) + "\n";
 }
 
+const FATAL_EMPTY_REASONS = new Set(["not-a-pdf", "invalid-pdf", "encrypted"]);
+
+function hasFatalExtractionError(result: PdfExtraction): boolean {
+  const crashed = result.review?.flags.some((f) => f.code === "budget_exceeded" || f.code === "parser_crashed") ?? false;
+  return crashed || (result.emptyReason !== undefined && FATAL_EMPTY_REASONS.has(result.emptyReason));
+}
+
 function computeExitCode(result: PdfExtraction, parsed: ParsedExtractArgs): number {
-  const hasBudgetOrCrash =
-    result.review?.flags.some((f) => f.code === "budget_exceeded" || f.code === "parser_crashed") ?? false;
-  if (hasBudgetOrCrash) return 1;
-  if (
-    result.emptyReason === "not-a-pdf" ||
-    result.emptyReason === "invalid-pdf" ||
-    result.emptyReason === "encrypted"
-  ) {
-    return 1;
-  }
-  if (parsed.failOnReview !== undefined && result.review !== undefined) {
-    if (meetsFailThreshold(result.review, parsed.failOnReview)) return 3;
-  }
+  if (hasFatalExtractionError(result)) return 1;
+  if (parsed.failOnReview !== undefined && result.review !== undefined && meetsFailThreshold(result.review, parsed.failOnReview)) return 3;
   return 0;
 }
 
@@ -210,6 +214,42 @@ async function maybeLoadAdapter(parsed: ParsedExtractArgs): Promise<OcrAdapter |
   return tryLoadOcrAdapter(resolveOcrSpecifier(parsed.ocr));
 }
 
+async function readOptionalPassword(parsed: ParsedExtractArgs, io: ExtractIo): Promise<string | undefined> {
+  if (!parsed.passwordStdin) return undefined;
+  return (await (io.readStdin ?? defaultReadStdin)()).replace(/[\r\n]+$/, "");
+}
+
+async function finalizeCliResult(
+  result: PdfExtraction,
+  filePath: string,
+  parsed: ParsedExtractArgs,
+  io: ExtractIo,
+): Promise<number> {
+  if (parsed.exportEscalations !== undefined && result.escalations !== undefined) {
+    await exportEscalationsToDir(parsed.exportEscalations, result.escalations);
+  }
+  emitCliOutput(result, parsed, io);
+  const hint = officeHintLine(sanitizeTerminalText(filePath), result.emptyReason);
+  if (hint !== undefined) io.err(hint);
+  return computeExitCode(result, parsed);
+}
+
+async function executeCliExtraction(
+  bytes: Uint8Array,
+  filePath: string,
+  parsed: ParsedExtractArgs,
+  io: ExtractIo,
+): Promise<number> {
+  const password = await readOptionalPassword(parsed, io);
+  const adapter = await maybeLoadAdapter(parsed);
+  try {
+    const result = await extractPdf(bytes, buildOptions(parsed, password, adapter));
+    return await finalizeCliResult(result, filePath, parsed, io);
+  } finally {
+    if (adapter?.dispose !== undefined) await adapter.dispose().catch(() => undefined);
+  }
+}
+
 /** Run the `extract` CLI subcommand and return the process exit code. */
 export async function runExtract(
   argv: readonly string[],
@@ -229,22 +269,5 @@ export async function runExtract(
   }
   const bytes = await readCliInput(parsed.filePath, io);
   if (bytes === null) return 1;
-
-  const password = parsed.passwordStdin
-    ? (await (io.readStdin ?? defaultReadStdin)()).replace(/[\r\n]+$/, "")
-    : undefined;
-  const adapter = await maybeLoadAdapter(parsed);
-
-  try {
-    const result = await extractPdf(bytes, buildOptions(parsed, password, adapter));
-    if (parsed.exportEscalations !== undefined && result.escalations !== undefined) {
-      await exportEscalationsToDir(parsed.exportEscalations, result.escalations);
-    }
-    emitCliOutput(result, parsed, io);
-    const hint = officeHintLine(sanitizeTerminalText(parsed.filePath), result.emptyReason);
-    if (hint !== undefined) io.err(hint);
-    return computeExitCode(result, parsed);
-  } finally {
-    if (adapter?.dispose !== undefined) await adapter.dispose().catch(() => undefined);
-  }
+  return executeCliExtraction(bytes, parsed.filePath, parsed, io);
 }

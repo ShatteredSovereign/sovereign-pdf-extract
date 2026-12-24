@@ -383,7 +383,7 @@ describe("cliMain dispatch", () => {
   async function main(argv: string[], fetcher: RegistryFetcher): Promise<{ code: number; out: string; err: string }> {
     const out: string[] = [];
     const err: string[] = [];
-    const code = await cliMain(argv, pkg, { out: (t) => out.push(t), err: (t) => err.push(t) }, proc, { fetcher });
+    const code = await cliMain(argv, pkg, { out: (t) => out.push(t), err: (t) => err.push(t) }, { proc, update: { fetcher } });
     return { code, out: out.join(""), err: err.join("") };
   }
 

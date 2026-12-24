@@ -1,0 +1,8 @@
+{
+  "security": {
+    "allowChildProcess": [
+      "src/feedbackSystem.ts",
+      "src/sandbox.ts"
+    ]
+  }
+}

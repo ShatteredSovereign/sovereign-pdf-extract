@@ -110,17 +110,24 @@ function stripBuild(text: string): string | undefined {
  *
  * @param text - Version string, for example `1.2.3` or `1.2.3-rc.1+build`.
  */
+function parsePrerelease(text: string): { core: string; pre: string[] } | undefined {
+  const dash = text.indexOf("-");
+  if (dash === -1) return { core: text, pre: [] };
+  const preText = text.slice(dash + 1);
+  if (!validIdentifiers(preText, true)) return undefined;
+  return { core: text.slice(0, dash), pre: preText.split(".") };
+}
+
+/** Parse a semantic version string (semver.org 2.0.0), or return undefined when invalid. */
 export function parseSemVer(text: string): SemVer | undefined {
   if (text.length === 0 || text.length > MAX_VERSION_LENGTH) return undefined;
   const withoutBuild = stripBuild(text);
   if (withoutBuild === undefined) return undefined;
-  const dash = withoutBuild.indexOf("-");
-  const core = dash === -1 ? withoutBuild : withoutBuild.slice(0, dash);
-  const preText = dash === -1 ? undefined : withoutBuild.slice(dash + 1);
-  const parsedCore = parseCore(core);
+  const split = parsePrerelease(withoutBuild);
+  if (split === undefined) return undefined;
+  const parsedCore = parseCore(split.core);
   if (parsedCore === undefined) return undefined;
-  if (preText !== undefined && !validIdentifiers(preText, true)) return undefined;
-  return { major: parsedCore[0], minor: parsedCore[1], patch: parsedCore[2], pre: preText === undefined ? [] : preText.split(".") };
+  return { major: parsedCore[0], minor: parsedCore[1], patch: parsedCore[2], pre: split.pre };
 }
 
 /** Dot-separated identifiers; numeric prerelease identifiers may not have leading zeros. */
@@ -149,11 +156,9 @@ function comparePreIdentifier(a: string, b: string): number {
 }
 
 function comparePre(a: readonly string[], b: readonly string[]): number {
-  if (a.length === 0 || b.length === 0) {
-    // A version without a prerelease is higher than one with it.
-    if (a.length === b.length) return 0;
-    return a.length === 0 ? 1 : -1;
-  }
+  if (a.length === 0 && b.length === 0) return 0;
+  if (a.length === 0) return 1;
+  if (b.length === 0) return -1;
   for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
     const order = comparePreIdentifier(String(a[i]), String(b[i]));
     if (order !== 0) return order;
@@ -218,6 +223,17 @@ function manifestVersion(body: string): { version: string; parsed: SemVer } | { 
 }
 
 /** One GET with a time limit. Errors become a description, never a thrown exception. */
+async function readRegistryResponse(response: Parameters<typeof readBody>[0] & { readonly status: number }): Promise<{ body: string } | { status: number } | { problem: string }> {
+  if (response.status !== 200) return { status: response.status };
+  const body = await readBody(response);
+  return body === undefined ? { problem: "the npm registry response was too large" } : { body };
+}
+
+function formatFetchError(error: unknown, aborted: boolean, timeoutMs: number): { problem: string } {
+  if (aborted) return { problem: "the npm registry did not answer within " + String(timeoutMs / 1000) + " seconds" };
+  return { problem: "could not reach the npm registry (" + describeError(error) + ")" };
+}
+
 async function fetchLatest(pkg: PackageInfo, options: CheckUpdateOptions): Promise<{ body: string } | { status: number } | { problem: string }> {
   const controller = new AbortController();
   const timeoutMs = options.timeoutMs ?? CHECK_UPDATE_TIMEOUT_MS;
@@ -232,12 +248,9 @@ async function fetchLatest(pkg: PackageInfo, options: CheckUpdateOptions): Promi
       headers: { accept: "application/json" },
       redirect: "error",
     });
-    if (response.status !== 200) return { status: response.status };
-    const body = await readBody(response);
-    return body === undefined ? { problem: "the npm registry response was too large" } : { body };
+    return await readRegistryResponse(response);
   } catch (error) {
-    if (controller.signal.aborted) return { problem: "the npm registry did not answer within " + String(timeoutMs / 1000) + " seconds" };
-    return { problem: "could not reach the npm registry (" + describeError(error) + ")" };
+    return formatFetchError(error, controller.signal.aborted, timeoutMs);
   } finally {
     clearTimeout(timer);
   }
@@ -258,6 +271,19 @@ function describeError(error: unknown): string {
  * @param pkg - Package name and installed version.
  * @param options - Replaceable HTTP client and time limit.
  */
+function compareManifest(pkg: PackageInfo, current: SemVer, body: string): CheckUpdateResult {
+  const manifest = manifestVersion(body);
+  if ("problem" in manifest) return failure(pkg, manifest.problem);
+  if (compareSemVer(manifest.parsed, current) > 0) {
+    return {
+      package: pkg.name, currentVersion: pkg.version, latestVersion: manifest.version,
+      updateAvailable: true, status: "update-available", upgradeCommand: "npm install -g " + pkg.name + "@latest",
+    };
+  }
+  return { package: pkg.name, currentVersion: pkg.version, latestVersion: manifest.version, updateAvailable: false, status: "up-to-date" };
+}
+
+/** Check the npm registry for a newer version of the package. */
 export async function checkForUpdate(pkg: PackageInfo, options: CheckUpdateOptions = {}): Promise<CheckUpdateResult> {
   const current = parseSemVer(pkg.version);
   if (current === undefined) return failure(pkg, "the installed version " + JSON.stringify(pkg.version) + " is not a semantic version");
@@ -270,51 +296,40 @@ export async function checkForUpdate(pkg: PackageInfo, options: CheckUpdateOptio
     }
     return failure(pkg, "the npm registry answered with HTTP " + String(fetched.status));
   }
-  const manifest = manifestVersion(fetched.body);
-  if ("problem" in manifest) return failure(pkg, manifest.problem);
-  const latest = manifest.parsed;
-  if (compareSemVer(latest, current) > 0) {
-    return {
-      package: pkg.name,
-      currentVersion: pkg.version,
-      latestVersion: manifest.version,
-      updateAvailable: true,
-      status: "update-available",
-      upgradeCommand: "npm install -g " + pkg.name + "@latest",
-    };
-  }
-  return { package: pkg.name, currentVersion: pkg.version, latestVersion: manifest.version, updateAvailable: false, status: "up-to-date" };
+  return compareManifest(pkg, current, fetched.body);
 }
 
 /** Human-readable lines for a result. */
 export function formatCheckUpdate(result: CheckUpdateResult): { readonly text: string; readonly isError: boolean } {
-  const name = result.package;
   switch (result.status) {
-    case "up-to-date": {
-      const latest = result.latestVersion ?? "";
-      const ahead = compareVersions(result.currentVersion, latest) > 0;
-      const text = ahead
-        ? name + " " + result.currentVersion + " is newer than the npm latest (" + latest + ").\n"
-        : name + " " + result.currentVersion + " is up to date.\n";
-      return { text, isError: false };
-    }
-    case "update-available":
-      return {
-        text:
-          "Update available for " + name + ": " + result.currentVersion + " -> " + (result.latestVersion ?? "") + "\n" +
-          "To upgrade: " + (result.upgradeCommand ?? "") + "\n" +
-          "Or run the latest once with: npx " + name + "@latest\n" +
-          "Nothing was installed.\n",
-        isError: false,
-      };
-    case "unpublished":
-      return { text: name + " " + result.currentVersion + ": no published version was found on the npm registry.\n", isError: false };
-    case "error":
-      return { text: "Could not check for updates: " + (result.error ?? "unknown error") + ".\n", isError: true };
+    case "up-to-date": return formatUpToDate(result);
+    case "update-available": return formatUpdateAvailable(result);
+    case "unpublished": return { text: result.package + " " + result.currentVersion + ": no published version was found on the npm registry.\n", isError: false };
+    case "error": return { text: "Could not check for updates: " + (result.error ?? "unknown error") + ".\n", isError: true };
   }
 }
 
 /** Compare two version strings; 0 when either is not a semantic version. */
+function formatUpToDate(result: CheckUpdateResult): { readonly text: string; readonly isError: boolean } {
+  const latest = result.latestVersion ?? "";
+  const ahead = compareVersions(result.currentVersion, latest) > 0;
+  const text = ahead
+    ? result.package + " " + result.currentVersion + " is newer than the npm latest (" + latest + ").\n"
+    : result.package + " " + result.currentVersion + " is up to date.\n";
+  return { text, isError: false };
+}
+
+function formatUpdateAvailable(result: CheckUpdateResult): { readonly text: string; readonly isError: boolean } {
+  return {
+    text:
+      "Update available for " + result.package + ": " + result.currentVersion + " -> " + (result.latestVersion ?? "") + "\n" +
+      "To upgrade: " + (result.upgradeCommand ?? "") + "\n" +
+      "Or run the latest once with: npx " + result.package + "@latest\n" +
+      "Nothing was installed.\n",
+    isError: false,
+  };
+}
+
 function compareVersions(a: string, b: string): number {
   const left = parseSemVer(a);
   const right = parseSemVer(b);

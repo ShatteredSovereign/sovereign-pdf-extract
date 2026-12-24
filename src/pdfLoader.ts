@@ -54,14 +54,10 @@ export type LoadPdfResult =
 
 /** Map a pdfjs-dist error object to a deterministic `PdfEmptyReason`. */
 export function classifyLoadError(err: unknown): PdfEmptyReason {
-  if (typeof err === "object" && err !== null) {
-    const name = "name" in err ? String(err.name) : "";
-    const message = "message" in err ? String(err.message) : "";
-    if (name === "PasswordException" || /password/i.test(message)) {
-      return "encrypted";
-    }
-  }
-  return "invalid-pdf";
+  if (typeof err !== "object" || err === null) return "invalid-pdf";
+  const name = "name" in err ? String(err.name) : "";
+  const message = "message" in err ? String(err.message) : "";
+  return name === "PasswordException" || /password/i.test(message) ? "encrypted" : "invalid-pdf";
 }
 
 /**
@@ -139,15 +135,21 @@ function fieldEntryLists(fields: unknown): readonly (readonly unknown[])[] {
   return [];
 }
 
+function isSignatureEntry(entry: unknown): boolean {
+  return typeof entry === "object" && entry !== null && "type" in entry && entry.type === "signature";
+}
+
 function hasSignatureField(fields: unknown): boolean {
-  for (const entries of fieldEntryLists(fields)) {
-    for (const entry of entries) {
-      if (typeof entry === "object" && entry !== null && "type" in entry) {
-        if (entry.type === "signature") return true;
-      }
-    }
-  }
-  return false;
+  return fieldEntryLists(fields).some((entries) => entries.some(isSignatureEntry));
+}
+
+async function safeCall<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  return promise.catch(() => fallback);
+}
+
+function detectXfa(doc: PDFDocumentProxy, metadata: { info?: unknown } | null, hasXfaMarker: boolean): boolean {
+  const info = metadata?.info as Record<string, unknown> | undefined;
+  return hasXfaMarker || doc.isPureXfa || Boolean(info?.["IsXFAPresent"]);
 }
 
 /** Inspect document-level metadata, forms, JS actions, attachments and encryption permissions. */
@@ -156,29 +158,20 @@ export async function inspectPdfDocument(
   hasXfaMarker: boolean,
   passwordSupplied: boolean,
 ): Promise<DocumentInspection> {
-  const [fieldObjects, hasJs, attachments, permissions, metadata] = await Promise.all([
-    doc.getFieldObjects().catch(() => null),
-    doc.hasJSActions().catch(() => false),
-    doc.getAttachments().catch(() => null),
-    doc.getPermissions().catch(() => null),
-    doc.getMetadata().catch(() => null),
+  const [fieldObjects, hasJavaScript, attachments, permissions, metadata] = await Promise.all([
+    safeCall(doc.getFieldObjects(), null),
+    safeCall(doc.hasJSActions(), false),
+    safeCall(doc.getAttachments(), null),
+    safeCall(doc.getPermissions(), null),
+    safeCall(doc.getMetadata(), null),
   ]);
-
-  const hasAcroForm = fieldEntryLists(fieldObjects).length > 0;
-  const info = metadata?.info as Record<string, unknown> | undefined;
-  const isPureXfa = doc.isPureXfa || Boolean(info?.["IsXFAPresent"]);
-  const hasXfa = isPureXfa || hasXfaMarker;
-  const attachmentCount = attachments !== null ? Object.keys(attachments).length : 0;
-  const hasDigitalSignature = hasSignatureField(fieldObjects);
-  const encryptedPermissionsOnly = !passwordSupplied && permissions !== null;
-
   return {
-    hasAcroForm,
-    hasXfa,
-    hasJavaScript: hasJs,
-    attachmentCount,
-    hasDigitalSignature,
-    encryptedPermissionsOnly,
+    hasAcroForm: fieldEntryLists(fieldObjects).length > 0,
+    hasXfa: detectXfa(doc, metadata, hasXfaMarker),
+    hasJavaScript,
+    attachmentCount: attachments !== null ? Object.keys(attachments).length : 0,
+    hasDigitalSignature: hasSignatureField(fieldObjects),
+    encryptedPermissionsOnly: !passwordSupplied && permissions !== null,
   };
 }
 
@@ -213,18 +206,18 @@ function hasAnnotationContents(ann: Record<string, unknown>): boolean {
   return str.length > 0 || raw.length > 0;
 }
 
+function tallyAnnotation(raw: unknown, counts: { text: number; file: number; launch: number }): void {
+  if (typeof raw !== "object" || raw === null) return;
+  const ann = raw as Record<string, unknown>;
+  if (hasAnnotationContents(ann)) counts.text += 1;
+  if (ann["subtype"] === "FileAttachment") counts.file += 1;
+  if (isUnsafeAnnotation(ann)) counts.launch += 1;
+}
+
 /** Inspect page annotations for text notes, embedded attachments and Launch actions. */
 export async function inspectPageAnnotations(page: PDFPageProxy): Promise<PageAnnotationFindings> {
-  const annotations = await page.getAnnotations({ intent: "display" }).catch(() => []);
-  let textAnnotationCount = 0;
-  let fileAttachmentCount = 0;
-  let launchActionCount = 0;
-  for (const raw of annotations) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const ann = raw as Record<string, unknown>;
-    if (hasAnnotationContents(ann)) textAnnotationCount += 1;
-    if (ann["subtype"] === "FileAttachment") fileAttachmentCount += 1;
-    if (isUnsafeAnnotation(ann)) launchActionCount += 1;
-  }
-  return { textAnnotationCount, fileAttachmentCount, launchActionCount };
+  const annotations = await safeCall(page.getAnnotations({ intent: "display" }), []);
+  const counts = { text: 0, file: 0, launch: 0 };
+  for (const raw of annotations) tallyAnnotation(raw, counts);
+  return { textAnnotationCount: counts.text, fileAttachmentCount: counts.file, launchActionCount: counts.launch };
 }

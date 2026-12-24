@@ -73,20 +73,108 @@ export function buildSandboxFailure(
   return result;
 }
 
-function buildSerializableOptions(
-  options: PdfExtractOptions,
-): Omit<PdfExtractOptions, "ocr" | "escalate" | "isolate"> {
-  const out: Omit<PdfExtractOptions, "ocr" | "escalate" | "isolate"> = {};
-  if (options.review !== undefined) out.review = options.review;
-  if (options.reviewLimits !== undefined) out.reviewLimits = options.reviewLimits;
-  if (options.layout !== undefined) out.layout = options.layout;
-  if (options.ocrDpi !== undefined) out.ocrDpi = options.ocrDpi;
-  if (options.ocrLanguages !== undefined) out.ocrLanguages = options.ocrLanguages;
-  if (options.pages !== undefined) out.pages = options.pages;
-  if (options.password !== undefined) out.password = options.password;
-  if (options.limits !== undefined) out.limits = options.limits;
-  if (options.ocrModuleSpecifier !== undefined) out.ocrModuleSpecifier = options.ocrModuleSpecifier;
+const SERIALIZABLE_KEYS = [
+  "review", "reviewLimits", "layout", "ocrDpi", "ocrLanguages",
+  "pages", "password", "limits", "ocrModuleSpecifier",
+] as const;
+
+function buildSerializableOptions(options: PdfExtractOptions): SandboxRequest["options"] {
+  const out: Record<string, unknown> = {};
+  for (const key of SERIALIZABLE_KEYS) {
+    if (options[key] !== undefined) out[key] = options[key];
+  }
   return out;
+}
+
+interface SandboxSession {
+  settled: boolean;
+  failureReason: "budget_exceeded" | "parser_crashed" | null;
+  readonly timer: ReturnType<typeof setTimeout>;
+  readonly rssTimer: ReturnType<typeof setInterval>;
+  readonly finish: (extraction: PdfExtraction) => void;
+}
+
+function pollChildRss(pid: number | undefined, maxRssBytes: number, onExceed: () => void): void {
+  if (pid === undefined) return;
+  const rss = readChildRssBytes(pid);
+  if (rss !== null && rss > maxRssBytes) onExceed();
+}
+
+function startSandboxSession(
+  child: ReturnType<typeof fork>,
+  inputBytes: number,
+  options: PdfExtractOptions,
+  resolve: (extraction: PdfExtraction) => void,
+): SandboxSession {
+  const timeoutMs = options.limits?.timeoutMs ?? DEFAULT_PDF_LIMITS.timeoutMs;
+  const memoryMb = options.limits?.memoryMb ?? DEFAULT_PDF_LIMITS.memoryMb;
+  const maxRssBytes = Math.max(32, memoryMb) * 1024 * 1024;
+
+  const session: SandboxSession = {
+    settled: false,
+    failureReason: null,
+    timer: undefined as unknown as ReturnType<typeof setTimeout>,
+    rssTimer: undefined as unknown as ReturnType<typeof setInterval>,
+    finish: (extraction: PdfExtraction): void => {
+      if (session.settled) return;
+      session.settled = true;
+      clearTimeout(session.timer);
+      clearInterval(session.rssTimer);
+      resolve(extraction);
+    },
+  };
+
+  const killForBudget = (): void => {
+    if (session.settled) return;
+    session.failureReason = "budget_exceeded";
+    child.kill("SIGKILL");
+    session.finish(buildSandboxFailure(inputBytes, "budget_exceeded", options));
+  };
+
+  (session as { timer: ReturnType<typeof setTimeout> }).timer = setTimeout(killForBudget, timeoutMs);
+  (session as { rssTimer: ReturnType<typeof setInterval> }).rssTimer = setInterval(() => {
+    pollChildRss(child.pid, maxRssBytes, killForBudget);
+  }, RSS_POLL_MS);
+
+  return session;
+}
+
+function isOomExit(code: number | null, signal: NodeJS.Signals | null): boolean {
+  return signal === "SIGABRT" || signal === "SIGKILL" || code === 134 || code === 137;
+}
+
+function isSandboxResponse(msg: unknown): msg is SandboxResponse {
+  return typeof msg === "object" && msg !== null && "ok" in msg;
+}
+
+function handleSandboxMessage(msg: unknown, session: SandboxSession, fail: (code: "budget_exceeded" | "parser_crashed") => void): void {
+  if (!isSandboxResponse(msg)) return;
+  if (msg.ok) session.finish(msg.result);
+  else fail("parser_crashed");
+}
+
+function handleSandboxExit(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+  session: SandboxSession,
+  fail: (code: "budget_exceeded" | "parser_crashed") => void,
+): void {
+  if (session.settled) return;
+  fail(session.failureReason ?? (isOomExit(code, signal) ? "budget_exceeded" : "parser_crashed"));
+}
+
+function wireSandboxEvents(
+  child: ReturnType<typeof fork>,
+  session: SandboxSession,
+  inputBytes: number,
+  options: PdfExtractOptions,
+): void {
+  const fail = (code: "budget_exceeded" | "parser_crashed"): void => {
+    session.finish(buildSandboxFailure(inputBytes, code, options));
+  };
+  child.on("message", (msg: unknown) => { handleSandboxMessage(msg, session, fail); });
+  child.on("error", () => { fail(session.failureReason ?? "parser_crashed"); });
+  child.on("exit", (code, signal) => { handleSandboxExit(code, signal, session, fail); });
 }
 
 /**
@@ -100,62 +188,16 @@ export async function extractPdfIsolated(
   bytes: Uint8Array,
   options: PdfExtractOptions = {},
 ): Promise<PdfExtraction> {
-  const timeoutMs = options.limits?.timeoutMs ?? DEFAULT_PDF_LIMITS.timeoutMs;
   const memoryMb = options.limits?.memoryMb ?? DEFAULT_PDF_LIMITS.memoryMb;
-  const maxRssBytes = Math.max(32, memoryMb) * 1024 * 1024;
   const workerPath = resolveWorkerPath();
 
   return new Promise<PdfExtraction>((resolve) => {
-    let settled = false;
-    let failureReason: "budget_exceeded" | "parser_crashed" | null = null;
-
     const child = fork(workerPath, [], {
       execArgv: [`--max-old-space-size=${String(Math.max(32, memoryMb))}`],
       stdio: ["ignore", "ignore", "pipe", "ipc"],
     });
-
-    const finish = (extraction: PdfExtraction): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      clearInterval(rssTimer);
-      resolve(extraction);
-    };
-
-    const killForBudget = (): void => {
-      if (settled) return;
-      failureReason = "budget_exceeded";
-      child.kill("SIGKILL");
-      finish(buildSandboxFailure(bytes.byteLength, "budget_exceeded", options));
-    };
-
-    const timer = setTimeout(killForBudget, timeoutMs);
-    const rssTimer = setInterval(() => {
-      const rss = child.pid !== undefined ? readChildRssBytes(child.pid) : null;
-      if (rss !== null && rss > maxRssBytes) killForBudget();
-    }, RSS_POLL_MS);
-
-    child.on("message", (msg: unknown) => {
-      if (typeof msg !== "object" || msg === null || !("ok" in msg)) return;
-      const res = msg as SandboxResponse;
-      if (res.ok) {
-        finish(res.result);
-      } else {
-        finish(buildSandboxFailure(bytes.byteLength, "parser_crashed", options));
-      }
-    });
-
-    child.on("error", () => {
-      finish(buildSandboxFailure(bytes.byteLength, failureReason ?? "parser_crashed", options));
-    });
-
-    child.on("exit", (code, signal) => {
-      if (settled) return;
-      const isOomSignal = signal === "SIGABRT" || signal === "SIGKILL" || code === 134 || code === 137;
-      const reason = failureReason ?? (isOomSignal ? "budget_exceeded" : "parser_crashed");
-      finish(buildSandboxFailure(bytes.byteLength, reason, options));
-    });
-
+    const session = startSandboxSession(child, bytes.byteLength, options, resolve);
+    wireSandboxEvents(child, session, bytes.byteLength, options);
     const request: SandboxRequest = {
       bytesBase64: Buffer.from(bytes).toString("base64"),
       options: buildSerializableOptions(options),
