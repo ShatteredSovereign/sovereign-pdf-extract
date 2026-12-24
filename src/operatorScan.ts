@@ -82,7 +82,7 @@ function isNumericTypedArray(raw: ArrayBufferView): raw is Float64Array | Float3
 
 function viewSixNumbers(raw: ArrayBufferView): readonly number[] | null {
   if (!isNumericTypedArray(raw) || raw.length < 6) return null;
-  return [raw[0] ?? 0, raw[1] ?? 0, raw[2] ?? 0, raw[3] ?? 0, raw[4] ?? 0, raw[5] ?? 0];
+  return Array.from(raw.subarray(0, 6));
 }
 
 function arraySixNumbers(raw: readonly unknown[]): readonly number[] | null {

@@ -4,7 +4,7 @@
   "maxFunctionLoc": 38,
   "maxParams": 4,
   "maxNestingDepth": 3,
-  "maxCyclomatic": 9,
+  "maxCyclomatic": 8,
   "maxCognitive": 8,
   "maxFileCognitive": 74,
   "circularImports": 0,
