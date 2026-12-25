@@ -2,7 +2,7 @@
 
 > Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Local-first.
 
-Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-pdf-extract` (0.1.1). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, which is not on npm and ships as a tarball on the GitHub Release.
+Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-pdf-extract` (0.2.0). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, which is not on npm and ships as a tarball on the GitHub Release.
 
 ## When to use
 
