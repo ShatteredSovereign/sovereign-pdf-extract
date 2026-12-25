@@ -28,4 +28,4 @@ jobs:
       - name: Run sovereign-repo-guardrails audit
         run: npx --yes sovereign-repo-guardrails@0.4.2 audit --root .
       - name: Run sovereign-repo-standard PR gate
-        run: npx --yes sovereign-repo-standard@0.6.3 pr-gate . --strict >> "$GITHUB_STEP_SUMMARY"
+        run: npx --yes sovereign-repo-standard@0.6.4 pr-gate . --strict >> "$GITHUB_STEP_SUMMARY"
