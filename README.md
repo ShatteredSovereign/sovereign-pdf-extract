@@ -18,7 +18,7 @@ Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereig
 
 ## Install
 
-`sovereign-pdf-extract` is on npm (0.1.1). The optional offline OCR companion `sovereign-pdf-extract-ocr-tesseract` is not on npm; install it from the tarball attached to the [v0.1.0 GitHub Release](https://github.com/ShatteredSovereign/sovereign-pdf-extract/releases/tag/v0.1.0).
+`sovereign-pdf-extract` is on npm (0.2.0). The optional offline OCR companion `sovereign-pdf-extract-ocr-tesseract` is not on npm; install it from the tarball attached to the [v0.1.0 GitHub Release](https://github.com/ShatteredSovereign/sovereign-pdf-extract/releases/tag/v0.1.0).
 
 ```bash
 npm install sovereign-pdf-extract
@@ -37,10 +37,10 @@ npm run verify  # optional: typecheck, lint, tests with coverage, build
 To install the OCR companion, or the library from a checkout, pack it and install the tarball:
 
 ```bash
-npm pack                                          # sovereign-pdf-extract-0.1.1.tgz
+npm pack                                          # sovereign-pdf-extract-0.2.0.tgz
 npm pack -w packages/ocr-tesseract                # optional offline Tier 2 OCR companion
 # in your project:
-npm install /path/to/sovereign-pdf-extract-0.1.1.tgz
+npm install /path/to/sovereign-pdf-extract-0.2.0.tgz
 ```
 
 Inside a checkout, run the command line as `node dist/feedbackBin.js <command>`.
@@ -131,7 +131,7 @@ Hostile-input and offline OCR stress results, reproduce with `npm run benchmark`
 
 The demo above runs the built CLI live on synthetic inputs and the committed conformance fixtures (`npm run demo`; regenerate the GIF with `node scripts/demo.mjs | python3 scripts/render-demo-gif.py docs/demo.gif`, which needs Pillow).
 
-## Limits and known gaps (v0.1.1)
+## Limits and known gaps (v0.2.0)
 
 - **Rotated pages with columns or tables**: single-column pages turned by `/Rotate` 90, 180 or 270 are read in order (fixed after the launch benchmark). Column detection works in displayed coordinates, so on a turned page a two-column layout is read row by row across both columns (`/Rotate` 90 and 270), or with the right column first (`/Rotate` 180). These pages are flagged `page_rotated`.
 - **Three or more columns**: column detection finds one gutter near the middle of the page, so on a three-column page the middle and right columns are read as one line each, joined by a tab. The page is flagged `multi_column_layout`.
@@ -173,7 +173,7 @@ Checked on 2026-12-23 against each project's README and npm metadata. Versions: 
 | Flags unreliable text | Deterministic review flags and fidelity score: invisible text, scanned pages, uncertain tables and more | Not stated in its README | Can spot scanned pages before OCR |
 | OCR | Optional offline companion, only on pages Tier 1 flags, no network | Not stated in its README | Not included; its README describes spotting scanned pages before they are sent to OCR |
 | Hostile PDF limits | Isolated child process with time and memory limits (default in the CLI) | Not stated in its README | Not stated in its README |
-| On npm | Yes (0.1.1) | Yes | Yes |
+| On npm | Yes (0.2.0) | Yes | Yes |
 
 Use pdf-parse or unpdf when you need browser or edge runtimes, image extraction or page rendering. Use this package when you want local extraction with review flags, bounding-box citations and limits on hostile files.
 

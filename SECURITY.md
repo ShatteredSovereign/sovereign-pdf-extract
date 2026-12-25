@@ -28,4 +28,4 @@ known gaps (improving those is welcome as an ordinary issue or pull request).
 
 ## Supported versions
 
-Only the latest release on npm (0.1.1) and the latest commit on `main` are supported.
+Only the latest release on npm (0.2.0) and the latest commit on `main` are supported.
