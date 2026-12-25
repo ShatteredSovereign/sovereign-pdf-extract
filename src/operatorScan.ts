@@ -28,6 +28,7 @@ export interface OperatorScanResult {
 }
 
 const IDENTITY: Matrix6 = [1, 0, 0, 1, 0, 0];
+const MAX_GRAPHICS_STACK_DEPTH = 1024;
 
 const IMAGE_OPS = new Set<number>([
   OPS.paintImageXObject,
@@ -172,8 +173,12 @@ function stepTextOp(op: number, args: unknown, state: GraphicsState): void {
   stepMoveOrFont(op, args, state);
 }
 
+function pushGraphicsState(stack: GraphicsState[], state: GraphicsState): void {
+  if (stack.length < MAX_GRAPHICS_STACK_DEPTH) stack.push(cloneState(state));
+}
+
 function stepStateOp(op: number, args: unknown, state: GraphicsState, stack: GraphicsState[]): void {
-  if (op === OPS.save) { stack.push(cloneState(state)); return; }
+  if (op === OPS.save) { pushGraphicsState(stack, state); return; }
   if (op === OPS.restore) {
     const prev = stack.pop();
     if (prev !== undefined) Object.assign(state, prev);

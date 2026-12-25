@@ -29,6 +29,10 @@ export const DEFAULT_PDF_LIMITS = {
   escalationTimeoutMs: 30_000,
 } as const;
 
+function isScanIncomplete(result: PdfExtraction): boolean {
+  return result.truncated || result.pageLimitReached || result.skippedPages.length > 0;
+}
+
 /** Attach review report and optional Tier 3 escalations to an extraction result. */
 export async function attachReviewAndEscalations(input: {
   readonly result: PdfExtraction;
@@ -44,7 +48,7 @@ export async function attachReviewAndEscalations(input: {
 }): Promise<void> {
   const { result, bytes, sourceHash, isStandaloneImage, options, collector, seeds, stats, dpi, maxRenderPixels } = input;
   if (options.review !== true) return;
-  result.review = collector.build(stats, false);
+  result.review = collector.build(stats, isScanIncomplete(result));
   if (seeds.length === 0) return;
   const escalations = buildEscalationItems(sourceHash, seeds, dpi);
   await renderEscalationCrops({
