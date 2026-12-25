@@ -24,8 +24,8 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - name: Run sovereign-repo-guardrails secrets
-        run: npx --yes sovereign-repo-guardrails@latest secrets --root .
+        run: npx --yes sovereign-repo-guardrails@0.4.2 secrets --root .
       - name: Run sovereign-repo-guardrails audit
-        run: npx --yes sovereign-repo-guardrails@latest audit --root .
+        run: npx --yes sovereign-repo-guardrails@0.4.2 audit --root .
       - name: Run sovereign-repo-standard PR gate
-        run: npx --yes sovereign-repo-standard@0.4.0 pr-gate . --strict >> "$GITHUB_STEP_SUMMARY"
+        run: npx --yes sovereign-repo-standard@0.6.3 pr-gate . --strict >> "$GITHUB_STEP_SUMMARY"
