@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { extractPdf } from "../src/index.js";
+import { runExtract } from "../src/extractCli.js";
+import { runPreflight } from "../src/preflight.js";
 import {
   buildFlateBombPdf,
   buildNativeTextPdf,
@@ -93,6 +95,54 @@ describe("Hostile-PDF red-team and sandbox isolation", () => {
       const parsed = JSON.parse(run.stdout) as { text: string; review: { tier: string } };
       expect(parsed.text).toContain("Zero Network Egress");
       expect(parsed.review.tier).toBe("clean");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it("prioritizes PNG magic over embedded %PDF- polyglot markers in image headers", () => {
+    const pngWithPdfComment = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ...new TextEncoder().encode("tEXtComment\0%PDF-1.4\n"),
+    ]);
+    const info = runPreflight(pngWithPdfComment);
+    expect(info.kind).toBe("image");
+    expect(info.imageFormat).toBe("png");
+  });
+
+  it("deduplicates and ignores non-integer page selectors without bogus skipped pages", async () => {
+    const pdf = buildNativeTextPdf([
+      [{ text: "Page One Content", x: 50, y: 720 }],
+      [{ text: "Page Two Content", x: 50, y: 720 }],
+    ]);
+    const res = await extractPdf(pdf, { pages: [1, 1.5, Number.NaN, 1, 2, 2], review: true });
+    expect(res.pages).toHaveLength(2);
+    expect(res.skippedPages).toHaveLength(0);
+    expect(res.review?.scanIncomplete).toBe(false);
+  });
+
+  it("marks review.scanIncomplete true when output is truncated or maxPages is hit", async () => {
+    const pdf = buildNativeTextPdf([
+      [{ text: "First Page Text 2026", x: 50, y: 720 }],
+      [{ text: "Second Page Text 2026", x: 50, y: 720 }],
+    ]);
+    const capped = await extractPdf(pdf, { review: true, limits: { maxPages: 1 } });
+    expect(capped.pageLimitReached).toBe(true);
+    expect(capped.review?.scanIncomplete).toBe(true);
+    expect(capped.review?.tier).toBe("review_required");
+
+    const truncated = await extractPdf(pdf, { review: true, limits: { maxOutputChars: 8 } });
+    expect(truncated.truncated).toBe(true);
+    expect(truncated.review?.scanIncomplete).toBe(true);
+    expect(truncated.review?.tier).toBe("review_required");
+  });
+
+  it("rejects directory paths cleanly in CLI without hanging", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "pdf-dir-input-"));
+    try {
+      const errs: string[] = [];
+      const code = await runExtract([tmp], { out: () => undefined, err: (s: string) => errs.push(s) }, "0.2.0", "sovereign-pdf-extract");
+      expect(code).toBe(1);
+      expect(errs.join("")).toContain("not a regular file");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

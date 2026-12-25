@@ -78,12 +78,11 @@ function selectPageNumbers(
 ): { selected: number[]; pageLimitReached: boolean } {
   const all =
     requested !== undefined
-      ? requested.filter((p) => p >= 1 && p <= numPages)
+      ? [...new Set(requested.filter((p) => Number.isInteger(p) && p >= 1 && p <= numPages))]
       : Array.from({ length: numPages }, (_, idx) => idx + 1);
-  if (all.length > maxPages) {
-    return { selected: all.slice(0, maxPages), pageLimitReached: true };
-  }
-  return { selected: all, pageLimitReached: false };
+  return all.length > maxPages
+    ? { selected: all.slice(0, maxPages), pageLimitReached: true }
+    : { selected: all, pageLimitReached: false };
 }
 
 

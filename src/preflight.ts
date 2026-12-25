@@ -83,19 +83,21 @@ function countOccurrences(haystack: Uint8Array, needle: readonly number[]): numb
 const EOF_NEEDLE = [0x25, 0x25, 0x45, 0x4f, 0x46] as const; // %%EOF
 const XFA_NEEDLE = [0x2f, 0x58, 0x46, 0x41] as const; // /XFA
 
+function buildPdfPreflight(bytes: Uint8Array, sourceHash: string): PreflightInfo {
+  const eofCount = countOccurrences(bytes, EOF_NEEDLE);
+  const hasXfaMarker = countOccurrences(bytes, XFA_NEEDLE) > 0;
+  return {
+    kind: "pdf",
+    sourceHash,
+    hasIncrementalUpdates: eofCount > 1,
+    hasXfaMarker,
+  };
+}
+
 /** Inspect raw input bytes before loading pdfjs-dist. */
 export function runPreflight(bytes: Uint8Array): PreflightInfo {
   const sourceHash = createHash("sha256").update(bytes).digest("hex");
-  if (hasPdfMagic(bytes)) {
-    const eofCount = countOccurrences(bytes, EOF_NEEDLE);
-    const hasXfaMarker = countOccurrences(bytes, XFA_NEEDLE) > 0;
-    return {
-      kind: "pdf",
-      sourceHash,
-      hasIncrementalUpdates: eofCount > 1,
-      hasXfaMarker,
-    };
-  }
+  if (matchesPrefix(bytes, PDF_MAGIC)) return buildPdfPreflight(bytes, sourceHash);
   const imageFormat = detectImageFormat(bytes);
   if (imageFormat !== undefined) {
     return {
@@ -106,6 +108,7 @@ export function runPreflight(bytes: Uint8Array): PreflightInfo {
       hasXfaMarker: false,
     };
   }
+  if (hasPdfMagic(bytes)) return buildPdfPreflight(bytes, sourceHash);
   return {
     kind: "unknown",
     sourceHash,

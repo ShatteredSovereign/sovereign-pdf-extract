@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { readFile, stat } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { parseExtractArgs } from "./cliArgs.js";
 import type { FailOnReviewThreshold, ParsedExtractArgs } from "./cliArgs.js";
 import { exportEscalationsToDir } from "./escalation.js";
@@ -33,14 +33,14 @@ function isUnsafeTerminalCodePoint(cp: number): boolean {
   return isControl || isBidi;
 }
 
+function escapeTerminalChar(ch: string): string {
+  const cp = ch.codePointAt(0) ?? 0;
+  return isUnsafeTerminalCodePoint(cp) ? `\\u${cp.toString(16).padStart(4, "0")}` : ch;
+}
+
 /** Escape control and bidi characters so untrusted filenames or values cannot inject terminal sequences. */
 export function sanitizeTerminalText(input: string): string {
-  let out = "";
-  for (const ch of input) {
-    const cp = ch.codePointAt(0) ?? 0;
-    out += isUnsafeTerminalCodePoint(cp) ? `\\u${cp.toString(16).padStart(4, "0")}` : ch;
-  }
-  return out;
+  return Array.from(input, escapeTerminalChar).join("");
 }
 
 /** Usage text for `extract --help`. */
@@ -79,8 +79,7 @@ export function formatReviewSummaryLine(review: PdfReviewReport): string {
 }
 
 function meetsFailThreshold(review: PdfReviewReport, threshold: FailOnReviewThreshold): boolean {
-  if (threshold === "review_required") return review.tier === "review_required";
-  return review.tier === "review_required" || review.tier === "review_recommended";
+  return review.tier === "review_required" || (threshold !== "review_required" && review.tier === "review_recommended");
 }
 
 function resolveOcrSpecifier(ocrFlag: string): string {
@@ -182,14 +181,24 @@ function computeExitCode(result: PdfExtraction, parsed: ParsedExtractArgs): numb
   return 0;
 }
 
-async function readCliInput(filePath: string, io: ExtractIo): Promise<Uint8Array | null> {
+async function readRegularFileBytes(filePath: string, io: ExtractIo): Promise<Uint8Array | null> {
+  const fh = await open(filePath, "r");
   try {
-    const st = await stat(filePath);
+    const st = await fh.stat();
+    if (!st.isFile()) throw new Error(`not a regular file: ${filePath}`);
     if (st.size > MAX_CLI_INPUT_BYTES) {
       io.err(`File exceeds 256 MiB limit: ${sanitizeTerminalText(filePath)}\n`);
       return null;
     }
-    return new Uint8Array(await readFile(filePath));
+    return new Uint8Array(await fh.readFile());
+  } finally {
+    await fh.close();
+  }
+}
+
+async function readCliInput(filePath: string, io: ExtractIo): Promise<Uint8Array | null> {
+  try {
+    return await readRegularFileBytes(filePath, io);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     io.err(`Could not read input file: ${sanitizeTerminalText(msg)}\n`);
