@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -224,12 +224,13 @@ describe("Hostile-PDF red-team and sandbox isolation", () => {
         pngPath,
         Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
       );
-      const outDir = join(tmp, "ro");
-      mkdirSync(outDir);
-      chmodSync(outDir, 0o555);
+      // A regular file at the export path fails mkdir on Windows and POSIX.
+      // chmod 0555 is a no-op for directory writes on Windows.
+      const outPath = join(tmp, "not-a-dir");
+      writeFileSync(outPath, "x");
       const errs: string[] = [];
       const code = await runExtract(
-        [pngPath, "--review", "--export-escalations", outDir, "--no-isolate"],
+        [pngPath, "--review", "--export-escalations", outPath, "--no-isolate"],
         { out: () => undefined, err: (s: string) => errs.push(s) },
         "0.2.0",
         "sovereign-pdf-extract",
@@ -238,7 +239,6 @@ describe("Hostile-PDF red-team and sandbox isolation", () => {
       expect(errs.join("")).toContain("Could not export escalations");
       expect(errs.join("")).not.toMatch(/\n\s+at\s/);
     } finally {
-      chmodSync(join(tmp, "ro"), 0o755);
       rmSync(tmp, { recursive: true, force: true });
     }
   });
