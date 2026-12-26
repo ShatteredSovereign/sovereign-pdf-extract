@@ -35,8 +35,10 @@ Useful individual commands:
 | --- | --- |
 | `src/index.ts` | The only public entry point. Re-exports the public API and types. |
 | `src/extract.ts` | `extractPdf` and `extractPdfText`: picks in-process or isolated execution. |
-| `src/extractCore.ts` | The in-process pipeline: preflight, page loop, Tier 1 flags, Tier 2 OCR, review report and escalations. |
-| `src/preflight.ts` | Byte-level checks: PDF header, PNG/JPEG/TIFF signatures, incremental updates, XFA marker, source hash. |
+| `src/extractCore.ts` | The in-process pipeline: preflight, document load gates, review report and escalations. |
+| `src/extractPages.ts` | Per-page Tier 1 extraction, empty-page Contents checks, Tier 2 OCR and the page loop. |
+| `src/preflight.ts` | Byte-level checks: PDF header, PNG/JPEG/TIFF signatures, polyglot prefixes, incremental updates, `%%EOF`, trailer `/Encrypt`, XFA marker, source hash. |
+| `src/pdfBytes.ts`, `src/pdfObjects.ts`, `src/contentsInspect.ts`, `src/pdfGates.ts` | Bounded classic-PDF byte scan, `/Contents` walk for empty-looking pages, and fail-closed gates for missing EOF, load timeout and dangling encryption. |
 | `src/pdfLoader.ts` | Hardened `pdfjs-dist` loading (no eval, scripting or XFA, local assets only) and document/annotation inspection. |
 | `src/operatorScan.ts` | Walks the page operator list for images, vector drawing and invisible text (rendering modes 3 and 7). |
 | `src/layout.ts` | Turns text runs into display-space lines, detects columns and conservative tables. |

@@ -9,22 +9,12 @@ import {
   attachReviewAndEscalations,
   DEFAULT_PDF_LIMITS,
   recordDocumentFlags,
-  recordTier1PageFlags,
 } from "./extractFlags.js";
 import { buildEmptyExtraction, extractStandaloneImage, makeOcrSummary } from "./extractImage.js";
-import { buildPageLayout, type Matrix6 } from "./layout.js";
-import {
-  DEFAULT_OCR_THRESHOLDS,
-  runPageOcr,
-} from "./ocrMerge.js";
+import { runPagesLoop, type PageLoopTotals } from "./extractPages.js";
 import type { OcrEscalationSeed } from "./ocrMerge.js";
-import { scanPageOperators } from "./operatorScan.js";
-import { classifyPage, type PageClassification } from "./pageClassifier.js";
-import {
-  inspectPageAnnotations,
-  inspectPdfDocument,
-  loadPdfDocument,
-} from "./pdfLoader.js";
+import { inspectPdfDocument } from "./pdfLoader.js";
+import { danglingEncryptFailure, isExtractionResult, loadPdfOrFailure, missingEofFailure } from "./pdfGates.js";
 import { runPreflight } from "./preflight.js";
 import {
   resolveReviewLimits,
@@ -35,41 +25,11 @@ import type {
   PdfExtraction,
   PdfExtractOptions,
   PdfPage,
-  SkippedPage,
 } from "./types.js";
-import { PDF_ROTATE_90, PDF_ROTATE_180, PDF_ROTATE_270, type PdfPageRotation } from "./types.js";
 
 const LOW_TEXT_MIN_BYTES = 200 * 1024;
 const LOW_TEXT_CHARS_PER_KIB = 5;
-
 const BYTES_PER_KIB = 1024;
-
-function toMatrix6(t: readonly number[]): Matrix6 {
-  return [t[0] ?? 1, t[1] ?? 0, t[2] ?? 0, t[3] ?? 1, t[4] ?? 0, t[5] ?? 0];
-}
-
-function normalizeRotate(raw: number): PdfPageRotation {
-  const mod = ((raw % 360) + 360) % 360;
-  if (mod === PDF_ROTATE_90 || mod === PDF_ROTATE_180 || mod === PDF_ROTATE_270) return mod;
-  return 0;
-}
-
-
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error("PAGE_TIMEOUT"));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
 
 function selectPageNumbers(
   numPages: number,
@@ -85,7 +45,6 @@ function selectPageNumbers(
     : { selected: all, pageLimitReached: false };
 }
 
-
 function assembleDocumentText(pages: readonly PdfPage[], maxOutputChars: number): {
   text: string;
   truncated: boolean;
@@ -95,133 +54,6 @@ function assembleDocumentText(pages: readonly PdfPage[], maxOutputChars: number)
     return { text: joined.slice(0, maxOutputChars), truncated: true };
   }
   return { text: joined, truncated: false };
-}
-
-async function maybeRunTier2ForPage(input: {
-  readonly bytes: Uint8Array;
-  readonly page: PdfPage;
-  readonly classification: PageClassification;
-  readonly options: PdfExtractOptions;
-  readonly collector: ReviewCollector;
-  readonly seeds: OcrEscalationSeed[];
-  readonly dpi: number;
-  readonly languages: readonly string[];
-  readonly maxRenderPixels: number;
-}): Promise<{ ocrRan: boolean; regionsOcrd: number }> {
-  const { options, classification } = input;
-  if (options.ocr === undefined || !classification.needsOcr) {
-    return { ocrRan: false, regionsOcrd: 0 };
-  }
-  const ocrRes = await runPageOcr({
-    pdfBytes: input.bytes,
-    page: input.page,
-    classification,
-    adapter: options.ocr,
-    dpi: input.dpi,
-    languages: input.languages,
-    maxRenderPixels: input.maxRenderPixels,
-    collector: input.collector,
-    thresholds: DEFAULT_OCR_THRESHOLDS,
-    ...(options.password !== undefined ? { password: options.password } : {}),
-  });
-  input.seeds.push(...ocrRes.escalationSeeds);
-  return { ocrRan: ocrRes.ran, regionsOcrd: ocrRes.regionsOcrd };
-}
-
-async function processSinglePage(input: {
-  readonly doc: PDFDocumentProxy;
-  readonly bytes: Uint8Array;
-  readonly pageNumber: number;
-  readonly options: PdfExtractOptions;
-  readonly collector: ReviewCollector;
-  readonly seeds: OcrEscalationSeed[];
-  readonly dpi: number;
-  readonly languages: readonly string[];
-  readonly maxRenderPixels: number;
-}): Promise<{ page: PdfPage; mediaBytes: number; ocrRan: boolean; regionsOcrd: number }> {
-  const { doc, pageNumber, options, collector, seeds } = input;
-  const pdfPage = await doc.getPage(pageNumber);
-  try {
-    const rotate = normalizeRotate(pdfPage.rotate);
-    const vp = pdfPage.getViewport({ scale: 1 });
-    const vpTransform = toMatrix6(vp.transform);
-    const width = Math.round(vp.width * 100) / 100;
-    const height = Math.round(vp.height * 100) / 100;
-    const [textContent, opScan, ann] = await Promise.all([
-      pdfPage.getTextContent(),
-      scanPageOperators(pdfPage, vpTransform, width, height),
-      inspectPageAnnotations(pdfPage),
-    ]);
-    const layout = buildPageLayout(textContent.items, vpTransform, { width, height }, opScan.invisibleTextRegions);
-    const classification = classifyPage({
-      lines: layout.lines, images: opScan.images, imageAreaRatio: opScan.imageAreaRatio,
-      vectorCount: opScan.vectorCount, invisibleChars: layout.invisibleChars,
-    });
-    if (classification.kind === "ocr_layer") {
-      for (const l of layout.lines) l.source = "native_ocr_layer";
-    }
-    const page: PdfPage = { page: pageNumber, width, height, rotate, kind: classification.kind, lines: layout.lines, images: opScan.images };
-    if (layout.tables.length > 0) page.tables = layout.tables;
-    recordTier1PageFlags({ page, classification, layout, opScan, ann, ocrEnabled: options.ocr !== undefined, collector, seeds });
-    const tier2 = await maybeRunTier2ForPage({ ...input, page, classification });
-    return { page, mediaBytes: opScan.mediaBytes, ocrRan: tier2.ocrRan, regionsOcrd: tier2.regionsOcrd };
-  } finally {
-    pdfPage.cleanup();
-  }
-}
-
-interface PageLoopTotals {
-  readonly pages: PdfPage[];
-  readonly skippedPages: SkippedPage[];
-  readonly mediaBytes: number;
-  readonly pagesOcrd: number;
-  readonly regionsOcrd: number;
-  readonly imagesFound: number;
-}
-
-async function runPageSafely(
-  input: Parameters<typeof processSinglePage>[0] extends infer P ? Omit<P, "pageNumber"> & { readonly perPageTimeoutMs: number } : never,
-  pageNumber: number,
-  skippedPages: SkippedPage[],
-): Promise<Awaited<ReturnType<typeof processSinglePage>> | null> {
-  try {
-    return await withTimeout(processSinglePage({ ...input, pageNumber }), input.perPageTimeoutMs);
-  } catch (err: unknown) {
-    const isTimeout = err instanceof Error && err.message === "PAGE_TIMEOUT";
-    skippedPages.push({ page: pageNumber, reason: isTimeout ? "timeout" : "error" });
-    input.collector.add("page_skipped", `p${String(pageNumber)}`, { format: "pdf", page: pageNumber, tier: 1 });
-    return null;
-  }
-}
-
-async function runPagesLoop(input: {
-  readonly doc: PDFDocumentProxy;
-  readonly bytes: Uint8Array;
-  readonly pageNumbers: readonly number[];
-  readonly options: PdfExtractOptions;
-  readonly collector: ReviewCollector;
-  readonly seeds: OcrEscalationSeed[];
-  readonly dpi: number;
-  readonly languages: readonly string[];
-  readonly maxRenderPixels: number;
-  readonly perPageTimeoutMs: number;
-}): Promise<PageLoopTotals> {
-  const pages: PdfPage[] = [];
-  const skippedPages: SkippedPage[] = [];
-  let mediaBytes = 0;
-  let pagesOcrd = 0;
-  let regionsOcrd = 0;
-  let imagesFound = 0;
-  for (const pageNumber of input.pageNumbers) {
-    const res = await runPageSafely(input, pageNumber, skippedPages);
-    if (res === null) continue;
-    pages.push(res.page);
-    mediaBytes += res.mediaBytes;
-    imagesFound += res.page.images.length;
-    if (res.ocrRan) pagesOcrd += 1;
-    regionsOcrd += res.regionsOcrd;
-  }
-  return { pages, skippedPages, mediaBytes, pagesOcrd, regionsOcrd, imagesFound };
 }
 
 function applyEmptyReason(
@@ -298,14 +130,16 @@ export async function extractPdfInProcess(
   const preflight = runPreflight(bytes);
   if (preflight.kind === "unknown") return buildEmptyExtraction(bytes, "not-a-pdf", options);
   if (preflight.kind === "image") return extractStandaloneImage(bytes, preflight, options);
+  const missingEof = missingEofFailure(bytes, preflight, options);
+  if (missingEof !== undefined) return missingEof;
 
   const limits = { ...DEFAULT_PDF_LIMITS, ...options.limits };
   const dpi = options.ocrDpi ?? 300;
-  const loaded = await loadPdfDocument(bytes, {
-    maxImageSize: limits.maxRenderPixels,
-    ...(options.password !== undefined ? { password: options.password } : {}),
-  });
+  const loaded = await loadPdfOrFailure(bytes, options, limits.timeoutMs, limits.maxRenderPixels);
+  if (isExtractionResult(loaded)) return loaded;
   if (!loaded.ok) return buildEmptyExtraction(bytes, loaded.reason, options);
+  const dangling = await danglingEncryptFailure(bytes, loaded.doc, preflight, options);
+  if (dangling !== undefined) return dangling;
 
   const collector = new ReviewCollector(resolveReviewLimits(options.reviewLimits));
   const seeds: OcrEscalationSeed[] = [];

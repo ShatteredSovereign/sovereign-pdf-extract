@@ -21,12 +21,16 @@ export interface PreflightInfo {
   hasIncrementalUpdates: boolean;
   /** True when an `/XFA` dictionary key appears in raw PDF bytes. */
   hasXfaMarker: boolean;
+  /** True when a PDF contains the required `%%EOF` marker. */
+  hasEof: boolean;
+  /** True when the PDF trailer region declares `/Encrypt`. */
+  trailerEncrypt: boolean;
 }
 
 const PDF_HEADER_WINDOW = 1024;
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // %PDF-
 
-function hasPdfMagic(bytes: Uint8Array): boolean {
+function pdfMagicOffset(bytes: Uint8Array): number {
   const limit = Math.min(bytes.length, PDF_HEADER_WINDOW);
   for (let i = 0; i <= limit - PDF_MAGIC.length; i += 1) {
     if (
@@ -36,10 +40,28 @@ function hasPdfMagic(bytes: Uint8Array): boolean {
       bytes[i + 3] === PDF_MAGIC[3] &&
       bytes[i + 4] === PDF_MAGIC[4]
     ) {
-      return true;
+      return i;
     }
   }
-  return false;
+  return -1;
+}
+
+const FOREIGN_PREFIXES: ReadonlyArray<readonly number[]> = [
+  [0x50, 0x4b, 0x03, 0x04], // ZIP local file
+  [0x50, 0x4b, 0x05, 0x06], // ZIP empty archive
+  [0x50, 0x4b, 0x07, 0x08], // ZIP spanned
+  [0x4d, 0x5a], // MZ executable
+  [0x7f, 0x45, 0x4c, 0x46], // ELF
+  [0x47, 0x49, 0x46, 0x38], // GIF8
+];
+
+function prefixLooksForeign(bytes: Uint8Array, pdfAt: number): boolean {
+  if (pdfAt <= 0) return false;
+  for (const sig of FOREIGN_PREFIXES) {
+    if (matchesPrefix(bytes, sig)) return true;
+  }
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, Math.min(pdfAt, 64))).trimStart().toLowerCase();
+  return head.startsWith("<!doctype") || head.startsWith("<html") || head.startsWith("%!ps");
 }
 
 function matchesPrefix(bytes: Uint8Array, prefix: readonly number[]): boolean {
@@ -83,6 +105,14 @@ function countOccurrences(haystack: Uint8Array, needle: readonly number[]): numb
 const EOF_NEEDLE = [0x25, 0x25, 0x45, 0x4f, 0x46] as const; // %%EOF
 const XFA_NEEDLE = [0x2f, 0x58, 0x46, 0x41] as const; // /XFA
 
+const ENCRYPT_NEEDLE = [0x2f, 0x45, 0x6e, 0x63, 0x72, 0x79, 0x70, 0x74] as const; // /Encrypt
+const TRAILER_WINDOW = 16_384;
+
+function trailerDeclaresEncrypt(bytes: Uint8Array): boolean {
+  const start = Math.max(0, bytes.length - TRAILER_WINDOW);
+  return countOccurrences(bytes.subarray(start), ENCRYPT_NEEDLE) > 0;
+}
+
 function buildPdfPreflight(bytes: Uint8Array, sourceHash: string): PreflightInfo {
   const eofCount = countOccurrences(bytes, EOF_NEEDLE);
   const hasXfaMarker = countOccurrences(bytes, XFA_NEEDLE) > 0;
@@ -91,6 +121,19 @@ function buildPdfPreflight(bytes: Uint8Array, sourceHash: string): PreflightInfo
     sourceHash,
     hasIncrementalUpdates: eofCount > 1,
     hasXfaMarker,
+    hasEof: eofCount > 0,
+    trailerEncrypt: trailerDeclaresEncrypt(bytes),
+  };
+}
+
+function unknownPreflight(sourceHash: string): PreflightInfo {
+  return {
+    kind: "unknown",
+    sourceHash,
+    hasIncrementalUpdates: false,
+    hasXfaMarker: false,
+    hasEof: false,
+    trailerEncrypt: false,
   };
 }
 
@@ -106,15 +149,13 @@ export function runPreflight(bytes: Uint8Array): PreflightInfo {
       sourceHash,
       hasIncrementalUpdates: false,
       hasXfaMarker: false,
+      hasEof: false,
+      trailerEncrypt: false,
     };
   }
-  if (hasPdfMagic(bytes)) return buildPdfPreflight(bytes, sourceHash);
-  return {
-    kind: "unknown",
-    sourceHash,
-    hasIncrementalUpdates: false,
-    hasXfaMarker: false,
-  };
+  const pdfAt = pdfMagicOffset(bytes);
+  if (pdfAt > 0 && !prefixLooksForeign(bytes, pdfAt)) return buildPdfPreflight(bytes, sourceHash);
+  return unknownPreflight(sourceHash);
 }
 
 /** Read pixel width and height from a PNG header, or return null if invalid. */
