@@ -757,7 +757,7 @@ describe("extract CLI exit codes and output modes", () => {
     }
   });
 
-  it("loads a custom OCR module in-process, and falls back to Tier 1 when the module is missing or has no factory", async () => {
+  it("loads a custom OCR module in-process, and fails closed when the module is missing or has no factory", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "pdf-cli-ocr-"));
     try {
       const receipt = renderTextPng(["RECEIPT OCR 12.00"]);
@@ -786,14 +786,15 @@ describe("extract CLI exit codes and output modes", () => {
       const noFactory = join(tmp, "nofactory.mjs");
       writeFileSync(noFactory, "export const nothing = 1;\n");
       const ioNo = makeIo();
-      expect(await cliMain(["extract", png, "--ocr", noFactory, "--no-isolate", "--json", "--review"], pkg, ioNo, fakeProc)).toBe(0);
-      const noParsed = JSON.parse(ioNo.stdout()) as { ocr?: unknown; review: { flags: { code: string }[] } };
-      expect(noParsed.ocr).toBeUndefined();
-      expect(noParsed.review.flags.some((f) => f.code === "scanned_page")).toBe(true);
+      expect(await cliMain(["extract", png, "--ocr", noFactory, "--no-isolate", "--json", "--review"], pkg, ioNo, fakeProc)).toBe(1);
+      expect(ioNo.stdout()).toBe("");
+      expect(ioNo.stderr()).toContain("Could not load OCR adapter");
+      expect(ioNo.stderr()).toContain("does not export an adapter factory");
 
       const missing = makeIo();
-      expect(await cliMain(["extract", png, "--ocr", join(tmp, "does-not-exist.mjs"), "--no-isolate"], pkg, missing, fakeProc)).toBe(0);
+      expect(await cliMain(["extract", png, "--ocr", join(tmp, "does-not-exist.mjs"), "--no-isolate"], pkg, missing, fakeProc)).toBe(1);
       expect(missing.stdout()).toBe("");
+      expect(missing.stderr()).toContain("Could not load OCR adapter");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

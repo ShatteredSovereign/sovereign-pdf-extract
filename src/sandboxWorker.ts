@@ -29,7 +29,7 @@ async function loadOptionalOcrAdapter(specifier: string): Promise<OcrAdapter | u
   if (typeof factory === "function") {
     return await (factory as () => Promise<OcrAdapter> | OcrAdapter)();
   }
-  return undefined;
+  throw new Error(`OCR module does not export an adapter factory: ${specifier}`);
 }
 
 function serializeExtraction(result: PdfExtraction): PdfExtraction {

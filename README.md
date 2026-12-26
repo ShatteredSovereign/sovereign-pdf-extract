@@ -58,6 +58,8 @@ npx sovereign-pdf-extract feedback
 
 Exit codes: `0` done, `1` unreadable or budget exceeded, `2` usage error, `3` `--fail-on-review` threshold met.
 
+`extract` reads only a regular file: symbolic links, directories, named pipes and devices are refused. `--ocr` fails closed if the adapter module cannot be loaded. `--export-escalations` exits 1 with a short error if the directory cannot be written.
+
 When a person runs `--help` or `feedback --help` in a terminal, the help ends with a link to star the project on GitHub and a link to the issue tracker, and an interactive `feedback` draft ends with one line pointing to the repository. These lines are left out when output is piped or redirected, when standard input or output is not a terminal, when a CI variable (`CI`, `CONTINUOUS_INTEGRATION`, `GITHUB_ACTIONS`, `BUILD_NUMBER` or `TF_BUILD`) is set, and when `--json` or `--format json` or `--format sarif` is given. Running the command with no arguments shows the same help. `extract --help` is not changed. Importing the library prints nothing, and there is no install script.
 
 ## Check for a newer version (`check-update`)
