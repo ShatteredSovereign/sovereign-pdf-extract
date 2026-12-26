@@ -7,7 +7,7 @@
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./cliStarLinks.js";
 import { handleUpdateCommand } from "./updateCommand.js";
 import type { UpdateCommandOptions } from "./updateCommand.js";
-import { runExtract } from "./extractCli.js";
+import { runExtract, sanitizeTerminalText } from "./extractCli.js";
 import type { ExtractIo } from "./extractCli.js";
 import { feedbackMain } from "./feedbackSystem.js";
 import type { FeedbackProcess } from "./feedbackSystem.js";
@@ -35,8 +35,16 @@ export function mainUsage(pkg: CliPackage): string {
   );
 }
 
+/** Write `Unknown option` for the first extra argument and return exit 2. */
+function rejectExtraArgs(rest: readonly string[], io: ExtractIo): number | undefined {
+  const extra = rest[0];
+  if (extra === undefined) return undefined;
+  io.err("Unknown option: " + sanitizeTerminalText(extra) + "\n");
+  return 2;
+}
+
 /**
- * Print the top-level help (exit 0) or, for an unknown command, the same text on standard error (exit 2).
+ * Print the top-level help (exit 0) or, for an unknown command, a clear error on standard error (exit 2).
  * Help for a person at a terminal ends with the Star/Feedback links (cliStarLinks.ts); errors never do.
  */
 function showHelpOrUnknown(
@@ -47,9 +55,15 @@ function showHelpOrUnknown(
 ): number {
   const command = argv[0];
   const help = command === undefined || command === "--help" || command === "-h";
-  const links = help && showStarLinks(terminal(argv));
-  (help ? io.out : io.err)(links ? mainUsage(pkg) + STAR_LINKS_HELP + "\n" : mainUsage(pkg));
-  return help ? 0 : 2;
+  if (help) {
+    const extra = rejectExtraArgs(argv.slice(1), io);
+    if (extra !== undefined) return extra;
+    const links = showStarLinks(terminal(argv));
+    io.out(links ? mainUsage(pkg) + STAR_LINKS_HELP + "\n" : mainUsage(pkg));
+    return 0;
+  }
+  io.err("Unknown command: " + sanitizeTerminalText(command) + "\n\n" + mainUsage(pkg));
+  return 2;
 }
 
 /**
@@ -93,6 +107,8 @@ export async function cliMain(
   if (command === "check-update" || command === "update") return handleUpdateCommand(command, rest, { pkg, io, options: { ...update, command: run } });
   if (command === "extract") return runExtract(rest, io, pkg.version, run);
   if (command === "--version" || command === "-v") {
+    const extra = rejectExtraArgs(rest, io);
+    if (extra !== undefined) return extra;
     io.out(pkg.version + "\n");
     return 0;
   }

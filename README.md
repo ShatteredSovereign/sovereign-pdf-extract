@@ -56,7 +56,7 @@ npx sovereign-pdf-extract extract scan.pdf --ocr tesseract --export-escalations 
 npx sovereign-pdf-extract feedback
 ```
 
-Exit codes: `0` done, `1` unreadable or budget exceeded, `2` usage error, `3` `--fail-on-review` threshold met.
+Exit codes: `0` done, `1` unreadable or budget exceeded, `2` usage error, `3` `--fail-on-review` threshold met. Unknown flags on every command, including extra arguments after `--help` or `--version`, print a short error on standard error and exit 2.
 
 `extract` reads only a regular file: symbolic links, directories, named pipes and devices are refused. `--ocr` fails closed if the adapter module cannot be loaded. `--export-escalations` exits 1 with a short error if the directory cannot be written.
 
@@ -137,7 +137,7 @@ The demo above runs the built CLI live on synthetic inputs and the committed con
 
 - **Rotated pages with columns or tables**: single-column pages turned by `/Rotate` 90, 180 or 270 are read in order (fixed after the launch benchmark). Column detection works in displayed coordinates, so on a turned page a two-column layout is read row by row across both columns (`/Rotate` 90 and 270), or with the right column first (`/Rotate` 180). These pages are flagged `page_rotated`.
 - **Three or more columns**: column detection finds one gutter near the middle of the page, so on a three-column page the middle and right columns are read as one line each, joined by a tab. The page is flagged `multi_column_layout`.
-- **Damaged files**: a PDF with a wrong `startxref` pointer, or with junk bytes before the `%PDF` header, is reported as unreadable rather than repaired.
+- **Damaged files**: a PDF with a wrong `startxref` pointer, or with junk bytes before the `%PDF` header, is reported as unreadable rather than repaired. A PDF missing `%%EOF`, a ZIP/HTML/executable polyglot that only later contains `%PDF-`, nested or cyclic `/Contents`, and a trailer `/Encrypt` entry that does not actually open as an encrypted document all fail closed with a typed `emptyReason`.
 
 - **Runtime dependency**: Unlike `sovereign-ooxml-text-extract` (zero runtime deps), Tier 1 depends on `pdfjs-dist` (pinned `6.5.438`, Apache-2.0) because a hand-written PDF parser is a large security surface.
 - **Table heuristics**: v0.1 table detection is conservative (requires >= 3 consecutive lines with >= 2 aligned amount tokens). Complex merged-header tables may emit `table_structure_uncertain`.

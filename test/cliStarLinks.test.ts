@@ -98,6 +98,12 @@ describe("showStarLinks", () => {
 });
 
 describe("library import", () => {
+  before(() => {
+    if (buildIsCurrent()) return;
+    const built = spawnSync("npm", ["run", "build"], { cwd: root, stdio: "ignore", shell: process.platform === "win32" });
+    expect(built.status).toBe(0);
+  }, 120_000);
+
   it("prints nothing when the library is imported", () => {
     const r = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(" + JSON.stringify(pathToFileURL(path.join(root, "dist", "index.js")).href) + ")"], { encoding: "utf8", cwd: root });
     expect(r.status).toBe(0);
@@ -254,7 +260,9 @@ describe("cliMain top-level help", () => {
   it("never adds links to an unknown command, --version or extract output", async () => {
     const unknown = await topLevel(["bogus"], person);
     expect(unknown.code).toBe(2);
-    expect(unknown.err).toEqual([mainUsage(pkg)]);
+    expect(unknown.err.join("")).toContain("Unknown command: bogus");
+    expect(unknown.err.join("")).toContain(mainUsage(pkg));
+    expect(unknown.err.join("")).not.toContain("Star it on GitHub");
     const version = await topLevel(["--version"], person);
     expect(version.out.join("")).not.toContain("Star it on GitHub");
     const extractHelp = await topLevel(["extract", "--help"], person);
