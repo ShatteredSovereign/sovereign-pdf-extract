@@ -48,6 +48,7 @@ const result = await extractPdf(new Uint8Array(await readFile("statement.pdf")),
 
 - `extract <file>` options: `--json`, `--layout`, `--review`, `--fail-on-review[=LEVEL]`, `--ocr tesseract|<module>`, `--ocr-dpi <N>`, `--export-escalations <dir>`, `--pages <spec>`, `--password-stdin`, `--max-pages <N>`, `--timeout-ms <N>`, `--memory-mb <N>`, `--no-isolate`.
 - Exit codes: 0 done, 1 unreadable or budget exceeded, 2 usage error, 3 `--fail-on-review` threshold met.
+- `extract` reads only a regular file (symlinks, directories, named pipes and devices are refused). `--ocr` fails closed if the adapter cannot be loaded.
 
 ## Docs
 

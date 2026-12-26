@@ -12,6 +12,12 @@ All notable changes to `sovereign-pdf-extract` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- CLI input: `extract` refuses symbolic links and non-regular files (directories, FIFOs, devices) before `open`, using `lstat` plus `O_NOFOLLOW` where the platform provides it, so a named pipe cannot hang the process and a symlink cannot redirect the read.
+- CLI `--ocr`: a missing module or a module with no adapter factory now exits 1 with `Could not load OCR adapter` instead of silently extracting without OCR (`--no-isolate`) or reporting a valid PDF as `invalid-pdf` (isolated child).
+- CLI `--export-escalations`: write failures, including an unwritable directory or a symlink target, print `Could not export escalations` and exit 1 with no stack trace.
+
 ### Changed
 
 - `docs/demo.gif` regenerated from a live run after 0.1.1 reached npm, so the `check-update` step shows `sovereign-pdf-extract 0.1.1 is up to date.`. The README alt text describes the new `/Rotate 90` and benchmark sections.

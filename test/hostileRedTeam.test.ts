@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,6 +142,102 @@ describe("Hostile-PDF red-team and sandbox isolation", () => {
       const code = await runExtract([tmp], { out: () => undefined, err: (s: string) => errs.push(s) }, "0.2.0", "sovereign-pdf-extract");
       expect(code).toBe(1);
       expect(errs.join("")).toContain("not a regular file");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses CLI input symlinks instead of following them", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "pdf-symlink-input-"));
+    try {
+      const pdfPath = join(tmp, "real.pdf");
+      const linkPath = join(tmp, "link.pdf");
+      writeFileSync(pdfPath, buildNativeTextPdf([[{ text: "Symlink Target Text", x: 50, y: 720 }]]));
+      symlinkSync(pdfPath, linkPath);
+      const errs: string[] = [];
+      const outs: string[] = [];
+      const code = await runExtract(
+        [linkPath, "--json"],
+        { out: (s: string) => outs.push(s), err: (s: string) => errs.push(s) },
+        "0.2.0",
+        "sovereign-pdf-extract",
+      );
+      expect(code).toBe(1);
+      expect(outs.join("")).toBe("");
+      expect(errs.join("")).toMatch(/symbolic link/i);
+      expect(errs.join("")).not.toMatch(/\n\s+at\s/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("rejects FIFO input without blocking on open", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "pdf-fifo-input-"));
+    try {
+      const fifoPath = join(tmp, "pipe.pdf");
+      execFileSync("mkfifo", [fifoPath]);
+      const errs: string[] = [];
+      const started = Date.now();
+      const code = await runExtract(
+        [fifoPath],
+        { out: () => undefined, err: (s: string) => errs.push(s) },
+        "0.2.0",
+        "sovereign-pdf-extract",
+      );
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(code).toBe(1);
+      expect(errs.join("")).toContain("not a regular file");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed when --ocr names a missing module, in-process and isolated", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "pdf-ocr-missing-"));
+    try {
+      const pdfPath = join(tmp, "native.pdf");
+      writeFileSync(pdfPath, buildNativeTextPdf([[{ text: "Native Text", x: 50, y: 720 }]]));
+      for (const extra of [[], ["--no-isolate"]] as const) {
+        const errs: string[] = [];
+        const outs: string[] = [];
+        const code = await runExtract(
+          [pdfPath, "--ocr", join(tmp, "missing-ocr.mjs"), "--json", ...extra],
+          { out: (s: string) => outs.push(s), err: (s: string) => errs.push(s) },
+          "0.2.0",
+          "sovereign-pdf-extract",
+        );
+        expect(code).toBe(1);
+        expect(outs.join("")).toBe("");
+        expect(errs.join("")).toContain("Could not load OCR adapter");
+        expect(errs.join("")).not.toContain("invalid-pdf");
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("reports escalation export failures without leaking a stack trace", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "pdf-export-fail-"));
+    try {
+      const pngPath = join(tmp, "scan.png");
+      writeFileSync(
+        pngPath,
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
+      );
+      // A regular file at the export path fails mkdir on Windows and POSIX.
+      // chmod 0555 is a no-op for directory writes on Windows.
+      const outPath = join(tmp, "not-a-dir");
+      writeFileSync(outPath, "x");
+      const errs: string[] = [];
+      const code = await runExtract(
+        [pngPath, "--review", "--export-escalations", outPath, "--no-isolate"],
+        { out: () => undefined, err: (s: string) => errs.push(s) },
+        "0.2.0",
+        "sovereign-pdf-extract",
+      );
+      expect(code).toBe(1);
+      expect(errs.join("")).toContain("Could not export escalations");
+      expect(errs.join("")).not.toMatch(/\n\s+at\s/);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

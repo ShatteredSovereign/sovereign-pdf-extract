@@ -4,17 +4,15 @@
  * @packageDocumentation
  */
 
-import { open } from "node:fs/promises";
 import { parseExtractArgs } from "./cliArgs.js";
 import type { FailOnReviewThreshold, ParsedExtractArgs } from "./cliArgs.js";
+import { readCliInputFile } from "./cliInput.js";
+import { prepareCliOcr, resolveOcrSpecifier } from "./cliOcr.js";
 import { exportEscalationsToDir } from "./escalation.js";
 import { extractPdf } from "./extract.js";
 import { officeHintLine } from "./crossHint.js";
 import type { PdfReviewReport } from "./reviewTypes.js";
 import type { OcrAdapter, PdfExtraction, PdfExtractOptions, PdfLimits } from "./types.js";
-
-/** Maximum input file size accepted by the CLI (256 MiB, matching OOXML). */
-export const MAX_CLI_INPUT_BYTES = 256 * 1024 * 1024;
 
 /** Output streams for the CLI. */
 export interface ExtractIo {
@@ -80,23 +78,6 @@ export function formatReviewSummaryLine(review: PdfReviewReport): string {
 
 function meetsFailThreshold(review: PdfReviewReport, threshold: FailOnReviewThreshold): boolean {
   return review.tier === "review_required" || (threshold !== "review_required" && review.tier === "review_recommended");
-}
-
-function resolveOcrSpecifier(ocrFlag: string): string {
-  return ocrFlag === "tesseract" ? "sovereign-pdf-extract-ocr-tesseract" : ocrFlag;
-}
-
-async function tryLoadOcrAdapter(specifier: string): Promise<OcrAdapter | undefined> {
-  try {
-    const mod = (await import(specifier)) as Record<string, unknown>;
-    const factory = mod["createTesseractAdapter"] ?? mod["createOcrAdapter"] ?? mod["default"];
-    if (typeof factory === "function") {
-      return await (factory as () => Promise<OcrAdapter> | OcrAdapter)();
-    }
-    return undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 async function defaultReadStdin(): Promise<string> {
@@ -181,29 +162,15 @@ function computeExitCode(result: PdfExtraction, parsed: ParsedExtractArgs): numb
   return 0;
 }
 
-async function readRegularFileBytes(filePath: string, io: ExtractIo): Promise<Uint8Array | null> {
-  const fh = await open(filePath, "r");
-  try {
-    const st = await fh.stat();
-    if (!st.isFile()) throw new Error(`not a regular file: ${filePath}`);
-    if (st.size > MAX_CLI_INPUT_BYTES) {
-      io.err(`File exceeds 256 MiB limit: ${sanitizeTerminalText(filePath)}\n`);
-      return null;
-    }
-    return new Uint8Array(await fh.readFile());
-  } finally {
-    await fh.close();
-  }
-}
-
 async function readCliInput(filePath: string, io: ExtractIo): Promise<Uint8Array | null> {
-  try {
-    return await readRegularFileBytes(filePath, io);
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    io.err(`Could not read input file: ${sanitizeTerminalText(msg)}\n`);
+  const read = await readCliInputFile(filePath);
+  if (read.ok) return read.bytes;
+  if (read.oversized === true) {
+    io.err(`${sanitizeTerminalText(read.error)}\n`);
     return null;
   }
+  io.err(`Could not read input file: ${sanitizeTerminalText(read.error)}\n`);
+  return null;
 }
 
 function emitCliOutput(result: PdfExtraction, parsed: ParsedExtractArgs, io: ExtractIo): void {
@@ -215,12 +182,6 @@ function emitCliOutput(result: PdfExtraction, parsed: ParsedExtractArgs, io: Ext
   if (parsed.review && result.review !== undefined) {
     io.err(formatReviewSummaryLine(result.review) + "\n");
   }
-}
-
-async function maybeLoadAdapter(parsed: ParsedExtractArgs): Promise<OcrAdapter | undefined> {
-  if (parsed.ocr === undefined) return undefined;
-  if (parsed.isolate && parsed.exportEscalations === undefined) return undefined;
-  return tryLoadOcrAdapter(resolveOcrSpecifier(parsed.ocr));
 }
 
 async function readOptionalPassword(parsed: ParsedExtractArgs, io: ExtractIo): Promise<string | undefined> {
@@ -235,7 +196,13 @@ async function finalizeCliResult(
   io: ExtractIo,
 ): Promise<number> {
   if (parsed.exportEscalations !== undefined && result.escalations !== undefined) {
-    await exportEscalationsToDir(parsed.exportEscalations, result.escalations);
+    try {
+      await exportEscalationsToDir(parsed.exportEscalations, result.escalations);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      io.err(`Could not export escalations: ${sanitizeTerminalText(msg)}\n`);
+      return 1;
+    }
   }
   emitCliOutput(result, parsed, io);
   const hint = officeHintLine(sanitizeTerminalText(filePath), result.emptyReason);
@@ -249,8 +216,13 @@ async function executeCliExtraction(
   parsed: ParsedExtractArgs,
   io: ExtractIo,
 ): Promise<number> {
+  const ocr = await prepareCliOcr(parsed);
+  if (!ocr.ok) {
+    io.err(`Could not load OCR adapter: ${sanitizeTerminalText(ocr.error)}\n`);
+    return 1;
+  }
   const password = await readOptionalPassword(parsed, io);
-  const adapter = await maybeLoadAdapter(parsed);
+  const adapter = ocr.adapter;
   try {
     const result = await extractPdf(bytes, buildOptions(parsed, password, adapter));
     return await finalizeCliResult(result, filePath, parsed, io);
