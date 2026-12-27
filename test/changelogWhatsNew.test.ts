@@ -12,7 +12,7 @@ import {
 } from "../src/changelogDelta.js";
 import { readDefaultChangelog, readSafeLocalFile } from "../src/changelogLoad.js";
 import { parseChangelogMarkdown } from "../src/changelogParse.js";
-import { assertSafeUserPath, posixPathLooksUnsafe, windowsDrivesEqual } from "../src/safeStatePath.js";
+import { assertSafeUserPath, isAllowedMacOsRootSymlink, posixPathLooksUnsafe, windowsDrivesEqual } from "../src/safeStatePath.js";
 import { markVersionSeen, readLastSeenVersion, shouldShowWhatsNew } from "../src/whatsNewState.js";
 import { runWhatsNew, WHATS_NEW_FLAGS } from "../src/whatsNewCli.js";
 import { cliMain } from "../src/cliMain.js";
@@ -152,19 +152,34 @@ describe("safe user paths", () => {
     expect(assertSafeUserPath(path.join(dir, ".ssh", "state.json")).ok).toBe(false);
   });
 
-  it("refuses a symlink and a file-as-parent path", () => {
+  it("refuses a symlink leaf, a user symlink directory, and a file-as-parent path", () => {
     const dir = tempDir();
     const real = path.join(dir, "real.json");
     writeFileSync(real, "{}\n");
     const link = path.join(dir, "link.json");
     symlinkSync(real, link);
     expect(assertSafeUserPath(link)).toMatchObject({ ok: false });
+    const realDir = path.join(dir, "real-dir");
+    mkdirSync(realDir);
+    const linkDir = path.join(dir, "link-dir");
+    symlinkSync(realDir, linkDir);
+    expect(assertSafeUserPath(path.join(linkDir, "state.json")).ok).toBe(false);
     const parentFile = path.join(dir, "not-a-dir");
     writeFileSync(parentFile, "x");
     const nested = path.join(parentFile, "child.json");
     const result = assertSafeUserPath(nested);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/file-as-parent|Could not|refusing/);
+  });
+
+  it("allows macOS OS root symlink ancestors and still accepts tmpdir state paths", () => {
+    expect(isAllowedMacOsRootSymlink("/var", "darwin")).toBe(true);
+    expect(isAllowedMacOsRootSymlink("/tmp", "darwin")).toBe(true);
+    expect(isAllowedMacOsRootSymlink("/etc", "darwin")).toBe(true);
+    expect(isAllowedMacOsRootSymlink("/var/folders", "darwin")).toBe(false);
+    expect(isAllowedMacOsRootSymlink("/var", "linux")).toBe(false);
+    const dir = tempDir();
+    expect(assertSafeUserPath(path.join(dir, "state.json")).ok).toBe(true);
   });
 
   it("accepts a regular file under a normal directory", () => {

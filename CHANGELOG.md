@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI `--export-escalations`: write failures, including an unwritable directory or a symlink target, print `Could not export escalations` and exit 1 with no stack trace.
 - Preflight, `scanIncomplete` propagation, page selection, operator-stack cap and CLI file open were hardened so truncated, looping and oversized inputs stay within structured failures.
 - Unknown flags, missing option values, and invalid subcommands fail closed with a stderr usage error and exit code 2.
+- What's New and changelog path checks allow macOS OS root symlink ancestors (`/var`, `/tmp`, `/etc`) so normal temp and state paths work, while still refusing symlink leaves and user-created symlink directories.
 
 ### Tax-law updates
 

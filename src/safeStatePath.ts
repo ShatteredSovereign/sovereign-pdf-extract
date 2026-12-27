@@ -1,7 +1,8 @@
 /**
  * Fail-closed path guard for What's New state and local changelog files.
- * Refuses symlinks, vault/secret directories, and file-as-parent paths on
- * POSIX and Windows. Never follows a link.
+ * Refuses symlink leaves, user-created symlink directories, vault/secret
+ * directories, and file-as-parent paths on POSIX and Windows. macOS OS root
+ * symlink ancestors (`/var`, `/tmp`, `/etc`) are allowed. Never follows a link.
  *
  * @packageDocumentation
  */
@@ -27,6 +28,8 @@ const FORBIDDEN_SEGMENTS = new Set([
 ]);
 
 const MAX_ANCESTOR_WALK = 64;
+/** macOS ships these root paths as symlinks into `/private`. */
+const MACOS_OS_ROOT_SYMLINKS = new Set(["/var", "/tmp", "/etc"]);
 
 /**
  * Resolve and validate a user-chosen state or notes path.
@@ -63,6 +66,17 @@ export function posixPathLooksUnsafe(filePath: string): boolean {
  */
 export function windowsDrivesEqual(left: string, right: string): boolean {
   return driveLetter(left) === driveLetter(right);
+}
+
+/**
+ * True for macOS OS root symlink ancestors such as `/var` -> `/private/var`.
+ * User-created symlink directories are not included.
+ *
+ * @param ancestor - Absolute ancestor path from the walk.
+ * @param platform - Optional platform override for tests.
+ */
+export function isAllowedMacOsRootSymlink(ancestor: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "darwin" && MACOS_OS_ROOT_SYMLINKS.has(ancestor);
 }
 
 function pathsFor(filePath: string, platform: NodeJS.Platform): path.PlatformPath {
@@ -111,9 +125,15 @@ function inspectAncestor(current: string): SafePathResult | undefined {
   const stat = lstatOrMissing(current);
   if (stat === "missing") return undefined;
   if (stat === "error") return fail("could not inspect path: " + current);
-  if (stat.isSymbolicLink()) return fail("refusing symbolic link: " + current);
+  if (stat.isSymbolicLink()) return symlinkAncestorResult(current);
   if (!stat.isDirectory()) return fail("refusing file-as-parent path: " + current);
   return undefined;
+}
+
+function symlinkAncestorResult(current: string): SafePathResult | undefined {
+  // lstat of a macOS root symlink is not a directory; allow only those OS roots.
+  if (isAllowedMacOsRootSymlink(current)) return undefined;
+  return fail("refusing symbolic link: " + current);
 }
 
 function lstatOrMissing(target: string): fs.Stats | "missing" | "error" {
