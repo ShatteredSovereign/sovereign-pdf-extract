@@ -4,7 +4,7 @@
  * Process-level tests build the package first and run the real command line.
  */
 import { beforeAll as before, describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -100,8 +100,7 @@ describe("showStarLinks", () => {
 describe("library import", () => {
   before(() => {
     if (buildIsCurrent()) return;
-    const built = spawnSync("npm", ["run", "build"], { cwd: root, stdio: "ignore", shell: process.platform === "win32" });
-    expect(built.status).toBe(0);
+    buildPackages();
   }, 120_000);
 
   it("prints nothing when the library is imported", () => {
@@ -115,6 +114,13 @@ describe("library import", () => {
 function cleanEnv(env: Record<string, string>): Record<string, string | undefined> {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !CI_NAMES.includes(name)));
   return { ...clean, ...env };
+}
+
+/** Build both packages with the local TypeScript compiler through process.execPath. */
+function buildPackages(): void {
+  const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
+  execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: root, stdio: "ignore" });
+  execFileSync(process.execPath, [tsc, "-p", path.join("packages", "ocr-tesseract", "tsconfig.build.json")], { cwd: root, stdio: "ignore" });
 }
 
 /** True when dist/ exists and is at least as new as every file under src/ and packages/. */
@@ -139,8 +145,7 @@ describe("command-line process output", () => {
   // the default 10 s hook timeout could fail on a slow or busy machine (Windows CI).
   before(() => {
     if (buildIsCurrent()) return;
-    const built = spawnSync("npm", ["run", "build"], { cwd: root, stdio: "ignore", shell: process.platform === "win32" });
-    expect(built.status).toBe(0);
+    buildPackages();
   }, 120_000);
 
   // spawnSync pipes stdout and stdin, so these are the non-TTY cases.

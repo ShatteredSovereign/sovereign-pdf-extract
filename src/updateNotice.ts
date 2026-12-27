@@ -83,6 +83,6 @@ export function buildAgeHintLine(input: BuildAgeHintInput): string | null {
   if (age === null || age <= BUILD_AGE_HINT_DAYS) return null;
   return (
     `Note: ${input.toolName} ${input.version} is over ${String(BUILD_AGE_HINT_DAYS)} days old. ` +
-    `Run "${input.toolName} check-update" to check npm.`
+    `Run "${input.toolName} check-update" to read the local changelog.`
   );
 }

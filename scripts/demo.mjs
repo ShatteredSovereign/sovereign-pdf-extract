@@ -75,7 +75,7 @@ try {
   writeFileSync(join(work, "bomb.pdf"), bomb);
 
   console.log("$ node scripts/demo.mjs");
-  console.log(pkg.name + " " + pkg.version + "   local-first PDF text, layout and review flags\n");
+  console.log(pkg.name + " " + pkg.version + "   Grok Build PDF text, layout and review flags (BYOK-only)\n");
 
   // Tier 1
   console.log("Tier 1  native 20-page financial ledger (" + kib(ledger.length) + ", built in code)");
@@ -172,8 +172,8 @@ try {
   );
   console.log("  scale: " + String(big.pages) + " pages in " + ms(big.medianMs ?? big.ms));
 
-  // Manual update check (the only command that contacts the npm registry)
-  console.log("\nUpdate  manual check only, never on startup or in the background");
+  // Manual changelog check (offline; never on startup or in the background)
+  console.log("\nUpdate  manual local changelog check only, never on startup or in the background");
   console.log("$ sovereign-pdf-extract check-update");
   const up = cliRun(["check-update"]);
   console.log("  " + (up.stdout.trim() || up.stderr.trim()));

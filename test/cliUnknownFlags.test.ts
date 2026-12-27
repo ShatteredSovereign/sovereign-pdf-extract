@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { cliMain } from "../src/cliMain.js";
 import { parseExtractArgs } from "../src/cliArgs.js";
 import { handleUpdateCommand } from "../src/updateCommand.js";
+import { runChangelogUpdate } from "../src/changelogUpdateCli.js";
+import { runWhatsNew } from "../src/whatsNewCli.js";
 import type { FeedbackProcess } from "../src/feedbackSystem.js";
 
 const pkg = { name: "sovereign-pdf-extract", version: "0.2.0" };
@@ -111,10 +113,13 @@ describe("unknown CLI flags fail closed", () => {
     expect(update.stderr()).toContain("Unknown option");
   });
 
-  it.each(UNKNOWN_FLAGS)("rejects check-update %s and update %s", async (flag) => {
+  it.each(UNKNOWN_FLAGS)("rejects check-update %s, whats-new %s and update %s", async (flag) => {
     const check = makeIo();
-    expect(await handleUpdateCommand("check-update", [flag], { pkg, io: check })).toBe(2);
+    expect(runChangelogUpdate([flag], pkg, check)).toBe(2);
     expect(check.stderr()).toContain("Unknown option");
+    const news = makeIo();
+    expect(runWhatsNew([flag], pkg, news)).toBe(2);
+    expect(news.stderr()).toContain("Unknown option");
     const update = makeIo();
     expect(await handleUpdateCommand("update", [flag], { pkg, io: update })).toBe(2);
     expect(update.stderr()).toContain("Unknown option");
@@ -122,12 +127,21 @@ describe("unknown CLI flags fail closed", () => {
 
   it.each(UNKNOWN_FLAGS)("rejects check-update --help %s and update --help %s", async (flag) => {
     const check = makeIo();
-    expect(await handleUpdateCommand("check-update", ["--help", flag], { pkg, io: check })).toBe(2);
+    expect(runChangelogUpdate(["--help", flag], pkg, check)).toBe(2);
     expect(check.stderr()).toContain("Unknown option");
     expect(check.stdout()).toBe("");
     const update = makeIo();
     expect(await handleUpdateCommand("update", ["-h", flag], { pkg, io: update })).toBe(2);
     expect(update.stderr()).toContain("Unknown option");
     expect(update.stdout()).toBe("");
+  });
+
+  it("rejects missing option values with exit 2", () => {
+    const check = makeIo();
+    expect(runChangelogUpdate(["--changelog"], pkg, check)).toBe(2);
+    expect(check.stderr()).toContain("requires a value");
+    const news = makeIo();
+    expect(runWhatsNew(["--state"], pkg, news)).toBe(2);
+    expect(news.stderr()).toContain("requires a value");
   });
 });

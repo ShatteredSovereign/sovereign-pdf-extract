@@ -1,16 +1,18 @@
 /**
- * Command dispatch for the package's executable: "extract" and "feedback", plus check-update, help and version.
+ * Command dispatch for the package's executable: extract, feedback, check-update, whats-new, update, help and version.
  *
  * @packageDocumentation
  */
 
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./cliStarLinks.js";
+import { runChangelogUpdate } from "./changelogUpdateCli.js";
 import { handleUpdateCommand } from "./updateCommand.js";
 import type { UpdateCommandOptions } from "./updateCommand.js";
 import { runExtract, sanitizeTerminalText } from "./extractCli.js";
 import type { ExtractIo } from "./extractCli.js";
 import { feedbackMain } from "./feedbackSystem.js";
 import type { FeedbackProcess } from "./feedbackSystem.js";
+import { runWhatsNew } from "./whatsNewCli.js";
 
 /** Package name and version, as read from package.json. */
 export interface CliPackage {
@@ -28,7 +30,8 @@ export function mainUsage(pkg: CliPackage): string {
     "Usage:\n" +
     "  " + run + " extract <file> [--json]    Extract text and review flags (run with --help for options).\n" +
     "  " + run + " feedback                   Report a bug or request a feature (run with --help for options).\n" +
-    "  " + run + " check-update [--apply] [--dry-run] [--json]  Check npm once (manual only).\n" +
+    "  " + run + " check-update [--changelog <file>] [--manifest <file>] [--json]  Local changelog delta (manual only).\n" +
+    "  " + run + " whats-new --state <file> [--dismiss]  Dismissible first-launch notes.\n" +
     "  " + run + " update [--dry-run] [--json]  Upgrade a global install (or print the exact command).\n" +
     "  " + run + " --version                  Show the version.\n" +
     "In code, see the README.\n"
@@ -93,6 +96,42 @@ function resolveCliEnv(procOrEnv: FeedbackProcess | CliMainEnv): Required<CliMai
   };
 }
 
+function changelogEnv(run: string, update: UpdateCommandOptions): { command: string; scriptPath?: string; cwd?: string } {
+  return {
+    command: run,
+    ...(update.scriptPath !== undefined ? { scriptPath: update.scriptPath } : {}),
+    cwd: process.cwd(),
+  };
+}
+
+interface DispatchCtx {
+  readonly argv: readonly string[];
+  readonly command: string | undefined;
+  readonly rest: readonly string[];
+  readonly pkg: CliPackage;
+  readonly io: ExtractIo;
+  readonly env: Required<CliMainEnv>;
+  readonly run: string;
+}
+
+function dispatchNamed(ctx: DispatchCtx): Promise<number> | undefined {
+  const { command, rest, pkg, io, env, run } = ctx;
+  if (command === "feedback") return feedbackMain(rest, pkg, run, env.proc);
+  if (command === "check-update") return Promise.resolve(runChangelogUpdate(rest, pkg, io, changelogEnv(run, env.update)));
+  if (command === "whats-new") return Promise.resolve(runWhatsNew(rest, pkg, io, changelogEnv(run, env.update)));
+  if (command === "update") return handleUpdateCommand(command, rest, { pkg, io, options: { ...env.update, command: run } });
+  if (command === "extract") return runExtract(rest, io, pkg.version, run);
+  return undefined;
+}
+
+function dispatchVersion(ctx: DispatchCtx): number | undefined {
+  if (ctx.command !== "--version" && ctx.command !== "-v") return undefined;
+  const extra = rejectExtraArgs(ctx.rest, ctx.io);
+  if (extra !== undefined) return extra;
+  ctx.io.out(ctx.pkg.version + "\n");
+  return 0;
+}
+
 /** Run the command line entrypoint. */
 export async function cliMain(
   argv: readonly string[],
@@ -100,17 +139,12 @@ export async function cliMain(
   io: ExtractIo,
   procOrEnv: FeedbackProcess | CliMainEnv,
 ): Promise<number> {
-  const { proc, update, terminal } = resolveCliEnv(procOrEnv);
+  const env = resolveCliEnv(procOrEnv);
   const [command, ...rest] = argv;
-  const run = "npx " + pkg.name;
-  if (command === "feedback") return feedbackMain(rest, pkg, run, proc);
-  if (command === "check-update" || command === "update") return handleUpdateCommand(command, rest, { pkg, io, options: { ...update, command: run } });
-  if (command === "extract") return runExtract(rest, io, pkg.version, run);
-  if (command === "--version" || command === "-v") {
-    const extra = rejectExtraArgs(rest, io);
-    if (extra !== undefined) return extra;
-    io.out(pkg.version + "\n");
-    return 0;
-  }
-  return showHelpOrUnknown(argv, pkg, io, terminal);
+  const ctx: DispatchCtx = { argv, command, rest, pkg, io, env, run: "npx " + pkg.name };
+  const named = dispatchNamed(ctx);
+  if (named !== undefined) return named;
+  const version = dispatchVersion(ctx);
+  if (version !== undefined) return version;
+  return showHelpOrUnknown(argv, pkg, io, env.terminal);
 }

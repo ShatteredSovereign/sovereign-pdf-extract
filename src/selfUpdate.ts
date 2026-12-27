@@ -1,9 +1,9 @@
 /**
  * Install-mode detection and the explicit, opt-in self-update command.
  *
- * The npm registry is queried only when the user runs `check-update` or
- * `update`. Only global installs are upgraded, and only when the user
- * explicitly asks (`update` or `check-update --apply`) without `--dry-run`.
+ * The npm registry is queried only when the user runs `update`.
+ * Only global installs are upgraded, and only when the user
+ * explicitly asks (`update`) without `--dry-run`.
  * Project-local `node_modules`, `npx` caches, and source checkouts are never
  * modified; the exact copy-paste upgrade command is printed instead.
  * Package managers are spawned with `execFileSync` and an argument array

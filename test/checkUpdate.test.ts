@@ -320,7 +320,9 @@ describe("runCheckUpdate", () => {
 describe("no automatic network use", () => {
   beforeAll(() => {
     // The child-process test runs the built CLI, so build it from the current sources first.
-    execFileSync("npm", ["run", "build"], { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), stdio: "ignore", shell: process.platform === "win32" });
+    const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+    const tsc = path.join(rootDir, "node_modules", "typescript", "bin", "tsc");
+    execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: rootDir, stdio: "ignore" });
   }, 120_000);
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -342,7 +344,7 @@ describe("no automatic network use", () => {
     expect(callers).toEqual(["src/checkUpdate.ts"]);
   });
 
-  it("normal CLI commands never call fetch, and check-update calls it once", () => {
+  it("normal CLI commands never call fetch, and update calls it once", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "guardrails-fetch-"));
     try {
       const log = path.join(dir, "calls.txt");
@@ -364,11 +366,11 @@ describe("no automatic network use", () => {
         return { status: result.status, stdout: result.stdout };
       };
       const calls = (): string[] => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter((l) => l !== "") : []);
-      for (const args of [["--help"], [], ["--version"], ["extract", "--help"], ["feedback", "--help"], ["frobnicate"], ["check-update", "--help"]]) {
+      for (const args of [["--help"], [], ["--version"], ["extract", "--help"], ["feedback", "--help"], ["frobnicate"], ["check-update"], ["check-update", "--help"], ["whats-new", "--help"]]) {
         runBin(args);
       }
       expect(calls()).toEqual([]);
-      const checked = runBin(["check-update", "--json"]);
+      const checked = runBin(["update", "--json", "--dry-run"]);
       expect(checked.status).toBe(0);
       expect(calls()).toEqual(["https://registry.npmjs.org/sovereign-pdf-extract/latest"]);
       expect(JSON.parse(checked.stdout)).toMatchObject({ latestVersion: "9.9.9", status: "update-available" });
@@ -387,23 +389,29 @@ describe("cliMain dispatch", () => {
     return { code, out: out.join(""), err: err.join("") };
   }
 
-  it("routes check-update to the registry check", async () => {
+  it("routes check-update to the local changelog and never fetches", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
-    expect(await main(["check-update"], fetcher)).toEqual({ code: 0, out: "sovereign-pdf-extract" + " 1.2.3 is up to date.\n", err: "" });
-    expect(calls).toHaveLength(1);
+    const result = await main(["check-update", "--from", "0.1.0", "--to", "0.2.0"], fetcher);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("Features:");
+    expect(result.out).toContain("Bug fixes:");
+    expect(result.out).toContain("Tax-law updates:");
+    expect(calls).toHaveLength(0);
   });
 
-  it("routes check-update --json and reports errors with exit 2", async () => {
-    const { fetcher } = answering(503, "");
-    const result = await main(["check-update", "--json"], fetcher);
-    expect(result.code).toBe(2);
-    expect(JSON.parse(result.out)).toMatchObject({ status: "error", error: "the npm registry answered with HTTP 503" });
+  it("routes check-update --json without contacting the registry", async () => {
+    const { fetcher, calls } = answering(503, "");
+    const result = await main(["check-update", "--json", "--from", "0.2.0"], fetcher);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.out)).toMatchObject({ currentVersion: "0.2.0" });
+    expect(calls).toHaveLength(0);
   });
 
   it("lists check-update in the top-level help", async () => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
     const result = await main(["--help"], fetcher);
-    expect(result.out).toContain("check-update [--apply] [--dry-run] [--json]");
+    expect(result.out).toContain("check-update [--changelog <file>] [--manifest <file>] [--json]");
+    expect(result.out).toContain("whats-new --state <file>");
     expect(calls).toHaveLength(0);
   });
 
