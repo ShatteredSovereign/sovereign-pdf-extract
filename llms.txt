@@ -1,6 +1,6 @@
 # sovereign-pdf-extract
 
-> Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Local-first.
+> Extract text from PDFs in Node.js with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and sandboxing for hostile PDFs. Built with Grok Build. BYOK-only: the library makes no model calls.
 
 Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-pdf-extract` (0.2.0). The optional offline OCR companion is `sovereign-pdf-extract-ocr-tesseract`, which is not on npm and ships as a tarball on the GitHub Release.
 
@@ -47,7 +47,9 @@ const result = await extractPdf(new Uint8Array(await readFile("statement.pdf")),
 ## CLI flags and exit codes
 
 - `extract <file>` options: `--json`, `--layout`, `--review`, `--fail-on-review[=LEVEL]`, `--ocr tesseract|<module>`, `--ocr-dpi <N>`, `--export-escalations <dir>`, `--pages <spec>`, `--password-stdin`, `--max-pages <N>`, `--timeout-ms <N>`, `--memory-mb <N>`, `--no-isolate`.
-- Exit codes: 0 done, 1 unreadable or budget exceeded, 2 usage error, 3 `--fail-on-review` threshold met. Unknown flags exit 2.
+- `check-update [--changelog <file>] [--manifest <file>] [--json]` prints a local multi-version Features / Bug fixes / Tax-law updates delta. It never phones home.
+- `whats-new --state <file> [--dismiss]` shows first-launch notes and stores last-seen state only in the chosen path. Vault, secret, symlink, and file-as-parent paths are refused.
+- Exit codes: 0 done, 1 unreadable or budget exceeded, 2 usage error, 3 `--fail-on-review` threshold met. Unknown flags, missing option values, and invalid subcommands exit 2.
 - Hostile inputs fail closed: missing `%%EOF`, ZIP/HTML polyglots, nested or cyclic `/Contents`, dangling `/Encrypt`, encrypted files without a password, truncated bodies.
 - `extract` reads only a regular file (symlinks, directories, named pipes and devices are refused). `--ocr` fails closed if the adapter cannot be loaded.
 

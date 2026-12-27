@@ -49,7 +49,9 @@ Useful individual commands:
 | `src/reviewCatalog.ts` | Flag catalog, penalty weights, fidelity score, tier and the flag collector. |
 | `src/reviewTypes.ts`, `src/types.ts` | Public review and extraction types. |
 | `src/sandbox.ts`, `src/sandboxWorker.ts` | Isolated child process with timeout and memory watchdog, and the worker entry. The worker is excluded from coverage. |
-| `src/cliArgs.ts`, `src/cliInput.ts`, `src/cliOcr.ts`, `src/extractCli.ts`, `src/cliMain.ts` | The `extract` command: argument parsing, symlink-safe file reading, OCR adapter loading, output and exit codes, command dispatch. `check-update` is handled by `checkUpdate.ts`, the only module that calls `fetch`. |
+| `src/cliArgs.ts`, `src/cliInput.ts`, `src/cliOcr.ts`, `src/extractCli.ts`, `src/cliMain.ts` | The `extract` command: argument parsing, symlink-safe file reading, OCR adapter loading, output and exit codes, command dispatch. Offline `check-update` and `whats-new` read local changelog files. `update` is handled by `checkUpdate.ts`, the only module that calls `fetch`. |
+| `src/changelogParse.ts`, `src/changelogDelta.ts`, `src/changelogLoad.ts`, `src/changelogCliArgs.ts`, `src/changelogUpdateCli.ts` | Keep-a-Changelog parsing, multi-version Features / Bug fixes / Tax-law updates deltas, and the offline `check-update` command. |
+| `src/safeStatePath.ts`, `src/whatsNewState.ts`, `src/whatsNewCli.ts` | Dismissible `whats-new` state. Refuses symlinks, vault/secret directories, and file-as-parent paths on POSIX and Windows. |
 | `src/feedback.ts`, `src/feedbackCli.ts`, `src/feedbackSystem.ts`, `src/feedbackBin.ts` | The `feedback` command and the executable entry point. |
 | `src/cliStarLinks.ts` | Decides whether interactive `--help`, `feedback --help` and `feedback` drafts show the Star/Feedback links. Silent for pipes, CI and machine-readable output. |
 | `packages/ocr-tesseract/` | Optional offline OCR companion: SHA-256-verified bundled `eng.traineddata.gz` and the `@napi-rs/canvas` rasterizer. |

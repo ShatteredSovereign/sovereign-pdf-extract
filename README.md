@@ -4,9 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js >= 22.12](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](https://nodejs.org)
 
-Extract text from PDFs in Node.js, with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and child-process sandboxing for hostile PDFs. Local-first.
+Extract text from PDFs in Node.js, with optional offline OCR for scanned pages, page and bounding-box citations, deterministic review flags, and child-process sandboxing for hostile PDFs. Built with Grok Build. BYOK-only: the library makes no model calls.
 
-![Terminal demo: Tier 1 native ledger extraction (clean, fidelityScore 100, 0 OCR calls), Tier 2 offline OCR of a scanned invoice with sockets, DNS and fetch blocked (0 network attempts), and hostile PDFs: an invisible-text shadow attack (invisible_text) and a 180 MiB flate bomb stopped by the memory cap (budget_exceeded, review_required), a committed conformance fixture extracted as plain text, a /Rotate 90 page read in drawn order, a summary of the launch benchmark report, the manual check-update command against npm, and the conformance suite passing 8/8 cases](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-pdf-extract/main/docs/demo.gif)
+![Terminal demo: Tier 1 native ledger extraction (clean, fidelityScore 100, 0 OCR calls), Tier 2 offline OCR of a scanned invoice with sockets, DNS and fetch blocked (0 network attempts), and hostile PDFs: an invisible-text shadow attack (invisible_text) and a 180 MiB flate bomb stopped by the memory cap (budget_exceeded, review_required), a committed conformance fixture extracted as plain text, a /Rotate 90 page read in drawn order, a summary of the launch benchmark report, the manual local check-update changelog command, and the conformance suite passing 8/8 cases](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-pdf-extract/main/docs/demo.gif)
 
 Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract) v0.3.0, sharing the exact same `review` contract (`review.flags`, `review.fidelityScore`, `review.tier`).
 
@@ -14,7 +14,7 @@ Sibling of [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereig
 
 1. **Tier 1 (Deterministic native PDF, zero LLM tokens)**: Uses `pdfjs-dist` (Apache-2.0, pinned `6.5.438`) with `isEvalSupported: false`, `enableScripting: false`, `enableXfa: false`, local asset paths only, and optional child-process isolation (`isolate: true`, default in the CLI) with wall-clock and RSS memory watchdogs. Extracts display-space line bounding boxes, conservative financial tables, image inventory, rotation, forms, JS/Launch actions, attachments, and invisible-text shadow attacks (rendering mode 3 or 7).
 2. **Tier 2 (Optional offline local OCR)**: Pluggable `OcrAdapter` interface. The companion package `sovereign-pdf-extract-ocr-tesseract` bundles `tesseract.js` v7 + `@napi-rs/canvas` + SHA-256-verified local `eng.traineddata.gz` with zero network calls. Tier 2 runs **only** on pages or uncovered image regions flagged by Tier 1; clean native pages are never OCR'd.
-3. **Tier 3 (Selective crop escalation)**: Exports only flagged PNG crops + `manifest.json` (`--export-escalations <dir>`) or passes them to a caller-supplied `VisionCallback`. Callback results are attached under `escalations[i].resolution` labeled `kind: "agent_read"` and never mutate extracted `text`, `lines`, or `review.tier`. The library makes zero network or model calls.
+3. **Tier 3 (Selective crop escalation)**: Exports only flagged PNG crops + `manifest.json` (`--export-escalations <dir>`) or passes them to a caller-supplied `VisionCallback`. Callback results are attached under `escalations[i].resolution` labeled `kind: "agent_read"` and never mutate extracted `text`, `lines`, or `review.tier`. The library makes zero network or model calls. Any vision or language model is BYOK-only and stays in the caller's process.
 
 ## Install
 
@@ -54,6 +54,8 @@ npx sovereign-pdf-extract extract statement.pdf --json --layout --review
 npx sovereign-pdf-extract extract scan.pdf --ocr tesseract --review --fail-on-review=review_required
 npx sovereign-pdf-extract extract scan.pdf --ocr tesseract --export-escalations ./review-crops
 npx sovereign-pdf-extract feedback
+npx sovereign-pdf-extract check-update
+npx sovereign-pdf-extract whats-new --state ./whats-new.json
 ```
 
 Exit codes: `0` done, `1` unreadable or budget exceeded, `2` usage error, `3` `--fail-on-review` threshold met. Unknown flags on every command, including extra arguments after `--help` or `--version`, print a short error on standard error and exit 2.
@@ -62,23 +64,21 @@ Exit codes: `0` done, `1` unreadable or budget exceeded, `2` usage error, `3` `-
 
 When a person runs `--help` or `feedback --help` in a terminal, the help ends with a link to star the project on GitHub and a link to the issue tracker, and an interactive `feedback` draft ends with one line pointing to the repository. These lines are left out when output is piped or redirected, when standard input or output is not a terminal, when a CI variable (`CI`, `CONTINUOUS_INTEGRATION`, `GITHUB_ACTIONS`, `BUILD_NUMBER` or `TF_BUILD`) is set, and when `--json` or `--format json` or `--format sarif` is given. Running the command with no arguments shows the same help. `extract --help` is not changed. Importing the library prints nothing, and there is no install script.
 
-## Check for a newer version (`check-update`)
+## Check the local changelog (`check-update`)
 
 ```sh
-npx sovereign-pdf-extract check-update          # human-readable
-npx sovereign-pdf-extract check-update --json   # machine-readable
+npx sovereign-pdf-extract check-update
+npx sovereign-pdf-extract check-update --changelog CHANGELOG.md --json
+npx sovereign-pdf-extract check-update --manifest releases.json
+npx sovereign-pdf-extract whats-new --state ./whats-new.json
+npx sovereign-pdf-extract whats-new --state ./whats-new.json --dismiss
 ```
 
-This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-pdf-extract/latest`, gives up after 5 seconds, and installs nothing. No command checks for updates on startup or in the background, every other command stays offline, and nothing is sent beyond the package name in the URL.
+`check-update` is strictly user-initiated. It compares the installed version with the package `CHANGELOG.md`, or with a file you name, and prints a multi-version delta grouped by Features, Bug fixes, and Tax-law updates. It makes no network request. Nothing checks for updates on startup or in the background, and there is no telemetry.
 
-| Result | Output | Exit code |
-| --- | --- | --- |
-| Up to date | `sovereign-pdf-extract <version> is up to date.` (or a note when your copy is newer than npm's `latest`) | 0 |
-| Update available | Current version, latest version, `npm install -g sovereign-pdf-extract@latest` and `npx sovereign-pdf-extract@latest` | 0 |
-| Not published on npm | Says no published version was found | 0 |
-| Offline, timeout, or an unusable registry response | `Could not check for updates: ...` on standard error, no stack trace | 2 |
+`whats-new` shows first-launch notes until you pass `--dismiss`. The last-seen version is stored only in the `--state` file you choose. Symlinked paths, paths under `.vault`, `vault`, or other secret directories, and file-as-parent paths are refused with a clear error and a non-zero exit.
 
-`--json` prints `{ package, currentVersion, latestVersion, updateAvailable, status, upgradeCommand?, error? }` on standard output, with `status` one of `up-to-date`, `update-available`, `unpublished` or `error`, and `latestVersion` `null` when unknown. Wrong arguments exit 2.
+Wrong arguments, unknown flags, and missing option values exit 2.
 
 ## Library API
 
@@ -189,9 +189,10 @@ MIT. Copyright (c) 2026 Infinite Systems LLC. See [LICENSE](LICENSE). Uses `pdfj
 
 ### Updating (zero telemetry)
 
-- **Manual check**: `check-update [--json]` queries the npm registry once when you run it. Nothing checks in the background or at startup.
-- **Explicit opt-in upgrade**: `update [--dry-run] [--json]` or `check-update --apply [--dry-run] [--json]` detects global npm/pnpm/yarn/bun installs and upgrades via direct argument list (no shell). Local `node_modules`, `npx` caches, and source checkouts are never modified; the exact upgrade command is printed instead.
-- **Offline build-age hint**: when a build is more than 90 days past its release date, interactive terminals receive one neutral stderr line suggesting `check-update`. Zero network calls, zero state files, and strictly suppressed in CI, non-TTY pipes, `--json`, `--format=json`, `--quiet`, or when `NO_UPDATE_NOTIFIER=1` is set.
+- **Manual changelog check**: `check-update [--changelog <file>] [--manifest <file>] [--json]` reads local notes when you run it. Nothing checks in the background or at startup, and this command makes no network request.
+- **What's New**: `whats-new --state <file> [--dismiss]` shows first-launch notes and records dismissal only in the path you choose.
+- **Explicit opt-in upgrade**: `update [--dry-run] [--json]` queries npm once, then detects global npm/pnpm/yarn/bun installs and upgrades via direct argument list (no shell). Local `node_modules`, `npx` caches, and source checkouts are never modified; the exact upgrade command is printed instead.
+- **Offline build-age hint**: when a build is more than 90 days past its release date, interactive terminals receive one neutral stderr line suggesting `check-update`. Zero network calls, and strictly suppressed in CI, non-TTY pipes, `--json`, `--format=json`, `--quiet`, or when `NO_UPDATE_NOTIFIER=1` is set.
 
 ## More from Tyler
 

@@ -1,7 +1,7 @@
 /**
  * Manual update check against the npm registry.
  *
- * It runs only when the user asks for it with the `check-update` command. Nothing calls it on
+ * It runs only when the user asks for it with the `update` command. Nothing calls it on
  * startup, in the background, or from any other command. The request is one read-only
  * HTTPS GET of the registry's `latest` manifest, with a time limit, and nothing is sent
  * beyond the package name that is already public in the URL.
@@ -28,7 +28,7 @@ const MAX_VERSION_LENGTH = 256;
 /** Outcome of a check. */
 export type CheckUpdateStatus = "up-to-date" | "update-available" | "unpublished" | "error";
 
-/** Machine-readable result, printed by `check-update --json`. */
+/** Machine-readable result, printed by `update --json`. */
 export interface CheckUpdateResult {
   /** Package name. */
   readonly package: string;

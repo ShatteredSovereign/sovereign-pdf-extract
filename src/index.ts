@@ -1,5 +1,5 @@
 /**
- * Local-first three-tier PDF and offline OCR text extractor.
+ * Three-tier PDF and offline OCR text extractor for Grok Build. BYOK-only: no model calls.
  *
  * @packageDocumentation
  */

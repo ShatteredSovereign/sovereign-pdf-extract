@@ -76,7 +76,7 @@ describe("offline build-age hint", () => {
   it("prints one neutral stderr line on an interactive terminal after 90 days", () => {
     const line = buildAgeHintLine(hintInput({ now: new Date(Date.UTC(2026, 0, 1) + 91 * DAY) }));
     expect(line).toBe(
-      'Note: sovereign-pdf-extract 0.2.0 is over 90 days old. Run "sovereign-pdf-extract check-update" to check npm.',
+      'Note: sovereign-pdf-extract 0.2.0 is over 90 days old. Run "sovereign-pdf-extract check-update" to read the local changelog.',
     );
     expect(line?.includes("\n")).toBe(false);
   });
@@ -313,35 +313,32 @@ describe("applyUpdate and handleUpdateCommand", () => {
     expect(failNoStderr.error).toContain("exit code 2");
   });
 
-  it("handles --help, unknown flags, and --dry-run without --apply", async () => {
+  it("handles --help and unknown flags for update", async () => {
     const h = makeIo();
-    expect(await handleUpdateCommand("check-update", ["--help"], { pkg, io: h.io })).toBe(0);
-    expect(h.stdout()).toContain("--apply");
+    expect(await handleUpdateCommand("update", ["--help"], { pkg, io: h.io })).toBe(0);
+    expect(h.stdout()).toContain("Usage:");
+    expect(h.stdout()).toContain("--dry-run");
 
     const u = makeIo();
     expect(await handleUpdateCommand("update", ["--bogus"], { pkg, io: u.io })).toBe(2);
     expect(u.stderr()).toContain("Unknown option");
-
-    const d = makeIo();
-    expect(await handleUpdateCommand("check-update", ["--dry-run"], { pkg, io: d.io })).toBe(2);
-    expect(d.stderr()).toContain("--dry-run requires --apply");
   });
 
-  it("runs plain check-update and JSON check-update without applying", async () => {
+  it("runs update when the registry reports the installed version is current", async () => {
     const plain = makeIo();
-    expect(await handleUpdateCommand("check-update", [], { pkg, io: plain.io, options: { fetcher: sameFetch } })).toBe(0);
+    expect(await handleUpdateCommand("update", ["--dry-run"], { pkg, io: plain.io, options: { fetcher: sameFetch } })).toBe(0);
     expect(plain.stdout()).toContain("up to date");
 
     const err = makeIo();
-    expect(await handleUpdateCommand("check-update", [], { pkg, io: err.io, options: { fetcher: errFetch } })).toBe(2);
+    expect(await handleUpdateCommand("update", ["--dry-run"], { pkg, io: err.io, options: { fetcher: errFetch } })).toBe(2);
     expect(err.stderr().length).toBeGreaterThan(0);
 
     const json = makeIo();
-    expect(await handleUpdateCommand("check-update", ["--json"], { pkg, io: json.io, options: { fetcher: errFetch } })).toBe(2);
+    expect(await handleUpdateCommand("update", ["--json", "--dry-run"], { pkg, io: json.io, options: { fetcher: errFetch } })).toBe(2);
     expect((JSON.parse(json.stdout()) as { status?: string }).status).toBe("error");
   });
 
-  it("handles update and check-update --apply for global, dry-run, local, and error paths", async () => {
+  it("handles update for global, dry-run, local, and error paths", async () => {
     const runner = vi.fn<CommandRunner>(() => ({ status: 0, stdout: "", stderr: "" }));
     const globalPath = "/usr/local/lib/node_modules/sovereign-pdf-extract/dist/bin.js";
 
@@ -355,7 +352,7 @@ describe("applyUpdate and handleUpdateCommand", () => {
     expect(runner).not.toHaveBeenCalled();
 
     const applied = makeIo();
-    expect(await handleUpdateCommand("check-update", ["--apply"], { pkg, io: applied.io, options: { fetcher: newerFetch, scriptPath: globalPath, commandRunner: runner } })).toBe(0);
+    expect(await handleUpdateCommand("update", [], { pkg, io: applied.io, options: { fetcher: newerFetch, scriptPath: globalPath, commandRunner: runner } })).toBe(0);
     expect(applied.stdout()).toContain("Updated with: npm install -g sovereign-pdf-extract@latest");
     expect(runner).toHaveBeenCalledTimes(1);
 
