@@ -71,10 +71,10 @@
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
-    "eslint-plugin-jsdoc": "^65.8.5",
+    "eslint-plugin-jsdoc": "^65.10.4",
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "repository": {
